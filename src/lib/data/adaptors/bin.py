@@ -83,7 +83,7 @@ def _step_bin_indices(step_coords: np.ndarray, step_edges: np.ndarray) -> np.nda
     return indices
 
 
-def _histogram_per_step(data: LazyList, keys_to_nbins: dict[VarKey, int | None], bin_edgess: list) -> dask.array.Array:
+def _histogram_per_step(data: LazyList, keys_to_nbins: dict[VarKey, int | None], bin_edgess: list, density: bool = False) -> dask.array.Array:
     """Histogram a partition-aligned `LazyList` one step at a time.
 
     `dask.array.histogramdd` materializes one dense `prod(nbins)` array per dataframe
@@ -121,7 +121,7 @@ def _histogram_per_step(data: LazyList, keys_to_nbins: dict[VarKey, int | None],
         hist, _ = dask.array.histogramdd(
             [columns[key].blocks[start:end] for key in other_keys],
             other_edgess,
-            density=False,
+            density=density,
             weights=columns[weight_key].blocks[start:end] if weight_key else None,
         )
         hists_per_bin[bin_index].append(hist)
@@ -133,8 +133,9 @@ def _histogram_per_step(data: LazyList, keys_to_nbins: dict[VarKey, int | None],
 
 
 class Bin(Adaptor):
-    def __init__(self, key_to_nbins: dict[VarKey, int | None]):
+    def __init__(self, key_to_nbins: dict[VarKey, int | None], density: bool = False):
         self.keys_to_nbins = key_to_nbins
+        self.density = density
 
     def apply_field(self, data: Field) -> Field:
         dim_names_to_bin_size = {}
@@ -170,19 +171,19 @@ class Bin(Adaptor):
 
         if isinstance(data, LazyList):
             if data.metadata.partition_dim in keys_to_nbins and data.metadata.partition_ranges is not None:
-                binned_data = _histogram_per_step(data, keys_to_nbins, bin_edgess)
+                binned_data = _histogram_per_step(data, keys_to_nbins, bin_edgess, self.density)
             else:
                 binned_data, _ = dask.array.histogramdd(
                     [data[key].to_dask_array() for key in keys_to_nbins],
                     bin_edgess,
-                    density=False,
+                    density=self.density,
                     weights=data[data.metadata.weight_key].to_dask_array() if data.metadata.weight_key else None,
                 )
         else:
             binned_data, _ = np.histogramdd(
                 [data[key] for key in keys_to_nbins],
                 bin_edgess,
-                density=False,
+                density=self.density,
                 weights=data[data.metadata.weight_key] if data.metadata.weight_key else None,
             )
 
@@ -248,4 +249,6 @@ def parse_bin(args: list[str]) -> Bin:
     if insert_bin_t:
         keys_to_nbins["t"] = None
 
-    return Bin(keys_to_nbins)
+    density = False
+
+    return Bin(keys_to_nbins, density)
