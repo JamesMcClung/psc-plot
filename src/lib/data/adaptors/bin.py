@@ -54,10 +54,7 @@ def _guess_bin_edgess(data: List, keys_to_nbins: dict[VarKey, int | None]) -> li
     # If needed, batch-compute the missing edges
 
     if compute_keys:
-        if isinstance(df, dd.DataFrame):
-            computed_mins, computed_maxs = dask.array.compute(mins_to_compute, maxs_to_compute)
-        else:
-            computed_mins, computed_maxs = mins_to_compute, maxs_to_compute
+        computed_mins, computed_maxs = dask.array.compute(mins_to_compute, maxs_to_compute)
 
         if keys_with_missing_nbins:
             # split bins evenly across remaining dimensions
