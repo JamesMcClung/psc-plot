@@ -212,7 +212,7 @@ class Bin(Adaptor):
         return [f"bin_{subfrags}"]
 
 
-_BIN_FORMAT = "var_key[=nbins]"
+_BIN_FORMAT = f"var_key[=nbins] [density={parse_util.BOOL_FORMAT}]"
 
 
 @arg_parser(
@@ -225,6 +225,7 @@ _BIN_FORMAT = "var_key[=nbins]"
 def parse_bin(args: list[str]) -> Bin:
     keys_to_nbins = {}
     insert_bin_t = True
+    density = False
 
     for arg in args:
         split_arg = arg.split("=")
@@ -240,6 +241,11 @@ def parse_bin(args: list[str]) -> Bin:
         [key, nbins_arg, *_] = split_arg + [""]
 
         parse_util.parse_identifier(key, "var_key")
+
+        if key == "density" and parse_util.is_bool(nbins_arg):
+            density = parse_util.parse_bool(nbins_arg)
+            continue
+
         nbins = parse_util.parse_optional_number(nbins_arg, "nbins", int)
 
         keys_to_nbins[key] = nbins
@@ -248,7 +254,5 @@ def parse_bin(args: list[str]) -> Bin:
 
     if insert_bin_t:
         keys_to_nbins["t"] = None
-
-    density = False
 
     return Bin(keys_to_nbins, density)
