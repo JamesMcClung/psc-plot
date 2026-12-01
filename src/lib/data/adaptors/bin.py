@@ -68,7 +68,8 @@ def _guess_bin_edgess(data: List, keys_to_nbins: dict[VarKey, int | None]) -> li
 
         for key, min, max in zip(compute_keys, computed_mins, computed_maxs):
             nbins = keys_to_nbins[key]
-            keys_to_edges[key] = np.linspace(min, max, nbins + 1, endpoint=True)
+            scale = data.metadata.var_infos[key].scale
+            keys_to_edges[key] = scale.get_bin_edges(min, max, nbins)
 
     # ensure edges are in same order as bin values
     edgess = [keys_to_edges[key] for key in keys_to_nbins]
