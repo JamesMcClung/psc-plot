@@ -1,3 +1,4 @@
+from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 from typing import Literal, Self
 
@@ -21,7 +22,7 @@ SCALE_KEYS: tuple[ScaleKey, ...] = ScaleKey.__value__.__args__
 
 
 @dataclass(frozen=True, unsafe_hash=True)
-class Scale:
+class Scale(ABC):
     scale_key: ScaleKey
 
     def __init_subclass__(cls):
@@ -50,6 +51,9 @@ class Scale:
             return cls()
         return None
 
+    @abstractmethod
+    def get_bin_edges(self, min: float, max: float, nbins: int) -> np.ndarray: ...
+
 
 SCALE_TYPES: list[Scale] = []  # automatically populated with subclasses
 
@@ -58,10 +62,16 @@ SCALE_TYPES: list[Scale] = []  # automatically populated with subclasses
 class LinearScale(Scale):
     scale_key: ScaleKey = field(init=False, default="linear")
 
+    def get_bin_edges(self, min: float, max: float, nbins: int) -> np.ndarray:
+        return np.linspace(min, max, num=nbins + 1, endpoint=True)
+
 
 @dataclass(frozen=True, unsafe_hash=True)
 class LogScale(Scale):
     scale_key: ScaleKey = field(init=False, default="log")
+
+    def get_bin_edges(self, min: float, max: float, nbins: int) -> np.ndarray:
+        return np.exp(np.linspace(np.log(min), np.log(max), num=nbins + 1, endpoint=True))
 
     def minor_locator(self) -> Locator | None:
         return LogLocator(base=10, subs="auto")
@@ -105,6 +115,9 @@ class SymLogScale(Scale):
         linear_threshold = parse_util.parse_optional_number(linear_threshold_arg, LINEAR_THRESHOLD_ARG_FORMAT, float)
 
         return cls(linear_threshold)
+
+    def get_bin_edges(self, min: float, max: float, nbins: int) -> np.ndarray:
+        raise NotImplementedError(f"Not implemented: bin edges for symlog scale")
 
     def __eq__(self, value):
         return isinstance(value, SymLogScale) and value.scale_key == self.scale_key and self.linear_threshold == value.linear_threshold
