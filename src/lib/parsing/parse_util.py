@@ -122,3 +122,22 @@ def parse_comma_separated_list(arg: str) -> list[str]:
     args = arg.split(",")
     args = [arg.strip() for arg in args]
     return args
+
+
+TRUE_BOOL_STRS = ["true"]
+FALSE_BOOL_STRS = ["false"]
+BOOL_STRS = TRUE_BOOL_STRS + FALSE_BOOL_STRS
+BOOL_FORMAT = "{true,false}"
+
+
+def is_bool(arg: str) -> bool:
+    return arg.lower() in BOOL_STRS
+
+
+def parse_bool(arg: str) -> bool:
+    arg = arg.lower()
+    if arg in TRUE_BOOL_STRS:
+        return True
+    if arg in FALSE_BOOL_STRS:
+        return False
+    fail_format(arg, BOOL_FORMAT)
