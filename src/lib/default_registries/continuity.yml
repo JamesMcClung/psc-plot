@@ -1,6 +1,7 @@
-d_rho: {display: '\partial_t \rho'}
-dt_divj: {display: '\partial_t \nabla\cdot\vec j'}
+d_rho: {display: '\partial_t \rho', unit: '|q_\text{e}|/d_\text{e}^3'}
+dt_divj: {display: '\partial_t \nabla\cdot\vec j', unit: '|q_\text{e}|/d_\text{e}^3'}
 error:
   display: '\partial_t \rho + \partial_t \nabla\cdot\vec j'
+  unit: '|q_\text{e}|/d_\text{e}^3'
   pipeline:
     - --derive error=d_rho+dt_divj

@@ -1,12 +1,12 @@
-ex_ec: {display: 'E_x'}
-ey_ec: {display: 'E_y'}
-ez_ec: {display: 'E_z'}
-hx_fc: {display: 'B_x'}
-hy_fc: {display: 'B_y'}
-hz_fc: {display: 'B_z'}
-jx_ec: {display: 'j_x'}
-jy_ec: {display: 'j_y'}
-jz_ec: {display: 'j_z'}
+ex_ec: {display: 'E_x', unit: 'E_0'}
+ey_ec: {display: 'E_y', unit: 'E_0'}
+ez_ec: {display: 'E_z', unit: 'E_0'}
+hx_fc: {display: 'B_x', unit: 'B_0'}
+hy_fc: {display: 'B_y', unit: 'B_0'}
+hz_fc: {display: 'B_z', unit: 'B_0'}
+jx_ec: {display: 'j_x', unit: '|q_\text{e}|/\omega_\text{pe}^{-1}d_\text{e}^2'}
+jy_ec: {display: 'j_y', unit: '|q_\text{e}|/\omega_\text{pe}^{-1}d_\text{e}^2'}
+jz_ec: {display: 'j_z', unit: '|q_\text{e}|/\omega_\text{pe}^{-1}d_\text{e}^2'}
 
 hxz2_cc:
   display: 'B_x^2 + B_z^2'
@@ -21,6 +21,7 @@ hxz2_cc:
 
 h2_cc:
   display: 'B^2'
+  unit: 'B_0^2'
   pipeline:
     - --copy h2y=hy_fc
     - --pow 2
@@ -29,12 +30,14 @@ h2_cc:
 
 h_cc:
   display: 'B'
+  unit: 'B_0'
   pipeline:
     - --with h2_cc
     - --pow 0.5
 
 hxzhat2_xyz:
   display: '|\hat{B}_x|^2 + |\hat{B}_z|^2'
+  unit: 'B_0^2'
   pipeline:
     - --copy bx=hx_fc
     - --fourier dropnyquist x=rad y=rad z=rad
@@ -46,6 +49,7 @@ hxzhat2_xyz:
 
 hxzhat2_yz:
   display: '|\hat{B}_x|^2 + |\hat{B}_z|^2'
+  unit: 'B_0^2'
   pipeline:
     - --copy bx=hx_fc
     - --fourier dropnyquist y=rad z=rad
@@ -57,6 +61,7 @@ hxzhat2_yz:
 
 hhat2_xyz:
   display: '|\hat{B}|^2'
+  unit: 'B_0^2'
   pipeline:
     - --copy by=hy_fc
     - --fourier dropnyquist x=rad y=rad z=rad
@@ -65,6 +70,7 @@ hhat2_xyz:
 
 hhat2_yz:
   display: '|\hat{B}|^2'
+  unit: 'B_0^2'
   pipeline:
     - --copy by=hy_fc
     - --fourier dropnyquist y=rad z=rad
@@ -73,6 +79,7 @@ hhat2_yz:
 
 div_h_cc_xyz:
   display: '\nabla\cdot \vec B'
+  unit: 'B_0/d_\text{e}'
   pipeline:
     - --copy dhx=hx_fc
     - --idx y=:-1 z=:-1
@@ -87,6 +94,7 @@ div_h_cc_xyz:
 
 div_h_cc_yz:
   display: '\nabla\cdot \vec B'
+  unit: 'B_0/d_\text{e}'
   pipeline:
     - --copy dhy=hy_fc
     - --idx z=:-1
@@ -95,35 +103,3 @@ div_h_cc_yz:
     - --idx y=:-1
     - --partial truncate z=+
     - --derive div_h_cc_yz=dhy+dhz
-
-sy_p:
-  display: 'S_y^+'
-  pipeline:
-    - --copy hx_rc=hx_fc
-    - --recenter y=-
-    - --derive sy_p=(ez_ec+hx_rc)/2
-    - '--idx y=1:'
-
-sy_m:
-  display: 'S_y^-'
-  pipeline:
-    - --copy hx_rc=hx_fc
-    - --recenter y=-
-    - --derive sy_m=(ez_ec-hx_rc)/2
-    - '--idx y=1:'
-
-py_p:
-  display: 'P_y^+'
-  pipeline:
-    - --copy hz_rc=hz_fc
-    - --recenter y=-
-    - --derive py_p=(ex_ec-hz_rc)/2
-    - '--idx y=1:'
-
-py_m:
-  display: 'P_y^-'
-  pipeline:
-    - --copy hz_rc=hz_fc
-    - --recenter y=-
-    - --derive py_m=(ex_ec+hz_rc)/2
-    - '--idx y=1:'
