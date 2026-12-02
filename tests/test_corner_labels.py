@@ -122,3 +122,14 @@ def test_corner_fixed_across_frames():
         texts.add(group[0][1].text.get_text())
     assert anchors[0] == anchors[1] == anchors[2]
     assert len(texts) == 3
+
+
+def test_overlaid_images_stack_their_corner_labels():
+    plot = _plot("pfd hx_fc -i t=-1 -v y z -w pfd::hz_fc -i t=-1 -v y z loc=1,1")
+    [panel] = plot.grid.panels.values()
+    renderer = plot.fig.canvas.get_renderer()
+    boxes = [label.bbox(renderer) for label in panel.corner_labels]
+    assert len(boxes) == 2 and all(boxes)
+    lower, upper = sorted(boxes, key=lambda box: box.y0)
+    assert lower.y1 <= upper.y0 + 0.5  # stacked, touching at most
+    assert {label.corner() for label in panel.corner_labels} == {panel.corner_labels[0].corner()}

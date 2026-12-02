@@ -41,6 +41,8 @@ def choose_corner(variations: list[dict[Corner, float]]) -> Corner:
 class CornerLabel:
     text: Text
     colors_beneath: ColorsBeneath
+    stack_offset: float = 0.0
+    """Points further in from its corner than the pad, past the labels of the panel's other images before it."""
 
     @staticmethod
     def create(ax: Axes, colors_beneath: ColorsBeneath) -> CornerLabel:
@@ -54,7 +56,8 @@ class CornerLabel:
         vertical, horizontal = corner.split()
         right, upper = horizontal == "right", vertical == "upper"
         pad = corner_pad_points() / 72
-        offset = ScaledTranslation(-pad if right else pad, -pad if upper else pad, self.text.get_figure(root=True).dpi_scale_trans)
+        dy = pad + self.stack_offset / 72
+        offset = ScaledTranslation(-pad if right else pad, -dy if upper else dy, self.text.get_figure(root=True).dpi_scale_trans)
         self.text.set_position((float(right), float(upper)))
         self.text.set_transform(self.text.axes.transAxes + offset)
         self.text.set_horizontalalignment(horizontal)

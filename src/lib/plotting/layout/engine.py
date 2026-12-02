@@ -9,16 +9,18 @@ runs again after the figure is built, so plot areas never move between frames.
 import warnings
 from dataclasses import dataclass, field
 
+import numpy as np
 from matplotlib import pyplot as plt
 from matplotlib.axes import Axes
 from matplotlib.figure import Figure
 
-from lib.plotting.corner_labels import CORNERS, choose_corner
+from lib.plotting.corner_labels import CORNERS, CornerLabel, choose_corner
 from lib.plotting.grid import AxesIdx, Grid
 from lib.plotting.layout.auto_size import auto_plot_sizes, is_aspect_locked
 from lib.plotting.layout.geometry import Box, Margins, even_figure_size, sizes_close
 from lib.plotting.layout.measure import ColorbarDecorations, PanelDecorations, measure_panel, measure_text_height, widest_frame_texts
 from lib.plotting.layout.options import LayoutOptions
+from lib.plotting.panel import Panel
 from lib.plotting.plt_util import color_variation
 
 FIGURE_PAD = 0.1
@@ -332,19 +334,31 @@ def place_corner_labels(grid: Grid):
         text.set_text(string)
 
     for group in grid.corner_label_groups:
-        variations = []
+        # A panel overlaying several images stacks their labels, each past the ones before it.
+        per_panel: dict[int, tuple[Panel, list[CornerLabel]]] = {}
         for panel, label in group:
-            if not label.text.get_text():
+            per_panel.setdefault(id(panel), (panel, []))[1].append(label)
+        for _, labels in per_panel.values():
+            offset = 0.0
+            for label in labels:
+                label.stack_offset = offset
+                if box := label.bbox(renderer):
+                    offset += box.height * 72 / grid.fig.dpi
+
+        variations = []
+        for panel, labels in per_panel.values():
+            if not any(label.text.get_text() for label in labels):
                 continue
             variation = {}
             for corner in CORNERS:
-                label.place(corner)
-                variation[corner] = color_variation(panel._get_colors_beneath(label.bbox(renderer)))
+                for label in labels:
+                    label.place(corner)
+                colors = [panel._get_colors_beneath(box).reshape(-1, 4) for label in labels if (box := label.bbox(renderer))]
+                variation[corner] = color_variation(np.concatenate(colors))
             variations.append(variation)
-        if variations:
-            corner = choose_corner(variations)
-            for _, label in group:
-                label.place(corner)
+        corner = choose_corner(variations) if variations else CORNERS[0]
+        for _, label in group:
+            label.place(corner)
 
     for text, string in frame_0.items():
         text.set_text(string)
