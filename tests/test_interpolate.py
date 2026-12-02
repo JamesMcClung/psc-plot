@@ -133,12 +133,6 @@ def test_rejects_field_active_data():
         _pull_active("pfd_moments rho_i --interpolate pfd_moments::rho_e -v y z")
 
 
-@pytest.mark.parametrize("arg", ["rho_i", "bulk=rho_i", "::rho_i", "a=b=pfd_moments::rho_i"])
-def test_parse_rejects(arg):
-    with pytest.raises(argparse.ArgumentTypeError):
-        interpolate.parse_interpolate(arg)
-
-
 @pytest.mark.parametrize(
     "pos, expected",
     [

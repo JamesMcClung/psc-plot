@@ -34,7 +34,7 @@ def test_cbar_text_horizontal_above_bar():
 
 
 def test_cbar_text_without_unit_is_one_line():
-    fig = make_plot("pfd hx_fc -i t=-1 -v y z".split())
+    fig = make_plot(["pfd", "hx_fc", "-i", "t=-1", "--unit", "", "-v", "y", "z"])
     top, _ = _texts(_cbar(fig)[0])
     assert top.get_text() == "$B_x$"
 
