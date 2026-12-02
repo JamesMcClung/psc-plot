@@ -2,9 +2,16 @@
 
 import numpy as np
 import pytest
+from conftest import _DATA_DIR
 from matplotlib import pyplot as plt
 
-from lib.plotting.corner_labels import CORNERS, CornerLabel, choose_corner, corner_pad_points
+from lib.config import PscPlotConfig
+from lib.parsing.parse import parse_args
+from lib.plotting.corner_labels import CORNERS, Corner, CornerLabel, choose_corner, corner_pad_points
+from lib.plotting.plt_util import color_variation
+from lib.run.compile import compile_plot_pipeline
+
+STACK_COMPONENTS = "pfd_moments px_e -i t=-1 -v y z loc=1,1 -w py_e -v y z loc=1,2 -w pz_e -v y z loc=1,3"
 
 
 def test_choose_corner_minimizes_the_max():
@@ -59,3 +66,59 @@ def test_corner_label_contrasts_beneath():
     label.update_color()
     assert label.text.get_color() == (1.0, 1.0, 1.0)
     plt.close(fig)
+
+
+def _plot(args: str):
+    plot = compile_plot_pipeline(parse_args(args.split()), PscPlotConfig.create_minimal(data_root=_DATA_DIR / "test-2d")).run_plot()
+    plot._initialize()
+    plot.fig.draw_without_rendering()
+    return plot
+
+
+def _variations(panel, label: CornerLabel, renderer) -> dict[Corner, float]:
+    """Independently of the grid: per corner, the variation beneath the label there. Leaves it where it was."""
+    original = label.corner()
+    variations = {}
+    for corner in CORNERS:
+        label.place(corner)
+        variations[corner] = color_variation(panel._get_colors_beneath(label.bbox(renderer)))
+    label.place(original)
+    return variations
+
+
+def test_group_shares_the_least_varied_corner():
+    plot = _plot(STACK_COMPONENTS)
+    [group] = plot.grid.corner_label_groups
+    [corner] = {label.corner() for _, label in group}
+    renderer = plot.fig.canvas.get_renderer()
+    variations = [_variations(panel, label, renderer) for panel, label in group]
+    worst = {c: max(v[c] for v in variations) for c in CORNERS}
+    assert worst[corner] == pytest.approx(min(worst.values()))
+    assert len(set(worst.values())) > 1  # the data decides, not a tie
+
+
+def test_lone_image_corner_stays_put():
+    plot = _plot("pfd hx_fc -i t=-1 -v y z")  # its corner is empty
+    [[(_, label)]] = plot.grid.corner_label_groups
+    assert label.corner() == "upper left"
+
+
+def _anchor(label: CornerLabel, renderer) -> tuple[float, float]:
+    """The text's corner-side edges, which stay put however wide the text is."""
+    box = label.bbox(renderer)
+    vertical, horizontal = label.corner().split()
+    return (round(box.x0 if horizontal == "left" else box.x1), round(box.y1 if vertical == "upper" else box.y0))
+
+
+def test_corner_fixed_across_frames():
+    plot = _plot("pfd_moments px_e -v y z loc=1,1 -w py_e -i t=0 -v y z loc=1,2")  # the times differ, so the corners say them
+    renderer = plot.fig.canvas.get_renderer()
+    [group] = plot.grid.corner_label_groups
+    anchors, texts = [], set()
+    for frame in range(3):
+        plot._next_frame(frame)
+        plot.fig.draw_without_rendering()
+        anchors.append([_anchor(label, renderer) for _, label in group])
+        texts.add(group[0][1].text.get_text())
+    assert anchors[0] == anchors[1] == anchors[2]
+    assert len(texts) == 3
