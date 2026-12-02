@@ -1,9 +1,10 @@
-"""`get_contrasting_color`: the color perceptually farthest (in OKLab) from everything beneath."""
+"""`get_contrasting_color`: the color perceptually farthest (in OKLab) from everything beneath; and `color_variation`,
+how far the colors beneath spread."""
 
 import numpy as np
 import pytest
 
-from lib.plotting.plt_util import _srgb_to_oklab, get_contrasting_color
+from lib.plotting.plt_util import _srgb_to_oklab, color_variation, get_contrasting_color
 
 
 def _distance(rgb, beneath: np.ndarray) -> float:
@@ -43,3 +44,18 @@ def test_far_from_every_color_beneath():
 def test_near_tie_stays_neutral(rgb):
     """RdBu's dark ends: yellow is only a few percent farther than white, not enough to be worth a hue."""
     assert get_contrasting_color(_rgba(rgb)) == pytest.approx((1.0, 1.0, 1.0))
+
+
+def test_color_variation_uniform_is_zero():
+    assert color_variation(np.tile([0.2, 0.4, 0.6, 1.0], (5, 1))) == pytest.approx(0.0)
+
+
+def test_color_variation_black_white_exceeds_grays():
+    assert color_variation(_rgba((0, 0, 0), (1, 1, 1))) > color_variation(_rgba((0.4, 0.4, 0.4), (0.6, 0.6, 0.6))) > 0
+
+
+def test_color_variation_ignores_alpha_channel():
+    opaque = _rgba((0, 0, 0), (1, 1, 1))
+    translucent = opaque.copy()
+    translucent[:, 3] = 0.3
+    assert color_variation(opaque) == pytest.approx(color_variation(translucent))

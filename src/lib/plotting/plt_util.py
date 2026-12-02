@@ -119,3 +119,10 @@ def get_contrasting_color(rgba: np.ndarray) -> tuple[float, float, float]:
         best = neutral  # a hue barely farther than black or white just looks odd
     r, g, b = _CANDIDATES[best]
     return (float(r), float(g), float(b))
+
+
+def color_variation(rgba: np.ndarray) -> float:
+    """How much the given colors (of shape `(..., 4)`; alpha ignored) vary, as a person sees it: their RMS distance
+    from their mean, in OKLab."""
+    oklab = _srgb_to_oklab(rgba.reshape(-1, 4)[:, :3])
+    return float(np.sqrt(np.mean(np.sum((oklab - oklab.mean(axis=0)) ** 2, axis=1))))
