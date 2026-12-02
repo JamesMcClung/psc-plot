@@ -54,13 +54,29 @@ def test_extended_bar_spans_stack():
     assert y1 - y0 > (upper[3] - upper[1])  # longer than one panel
 
 
+def _corner_texts(plot) -> dict:
+    return {loc: "".join(label.text.get_text() for label in panel.corner_labels) for loc, panel in plot.grid.panels.items()}
+
+
 def test_stack_with_differing_sublabels_keeps_separate_bars():
-    """Stacked panels have no titles, so only their colorbars can say which time each shows."""
     plot = _plot(STACK_DIFFERENT_TIMES)
     bars = _colorbars(plot)
     assert {assignment.keyed for _, assignment in bars} == {((1, 1),), ((1, 2),)}
-    labels = [texts.top.get_text() for panel in plot.grid.panels.values() for texts in panel.colorbar_texts]
-    assert all("t =" in label for label in labels) and len(set(labels)) == 2
+
+
+def test_stack_differing_times_label_in_corners():
+    """Stacked panels have no titles, so the corners say which time each shows."""
+    plot = _plot(STACK_DIFFERENT_TIMES)
+    corners = _corner_texts(plot)
+    assert all("t =" in corners[loc] for loc in [(1, 1), (1, 2)]) and corners[(1, 1)] != corners[(1, 2)]
+    assert not any("t =" in texts.top.get_text() for panel in plot.grid.panels.values() for texts in panel.colorbar_texts)
+
+
+def test_lone_image_has_empty_corner():
+    plot = _plot("pfd hx_fc -i t=-1 -v y z")
+    assert _corner_texts(plot) == {(1, 1): ""}
+    [panel] = plot.grid.panels.values()
+    assert "B_x" in panel.colorbar_texts[0].top.get_text() and "t =" in panel.axes[0].get_title()
 
 
 def test_horizontal_bar_above_panel():

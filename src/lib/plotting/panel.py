@@ -21,6 +21,7 @@ from lib.latex import float_to_latex_str
 from lib.plotting import plt_util, tick_labels
 from lib.plotting.axis_id import AxId, AxIdPolar, AxIdXY
 from lib.plotting.bounds_setter import BoundsSetter
+from lib.plotting.corner_labels import CornerLabel
 from lib.plotting.data_setter import DataSetter
 from lib.plotting.labeler import ColorbarLabeler, Labeler, SubjectLabeler, UnitLabeler, YAxisLabeler
 from lib.plotting.layout.colorbars import ColorbarAssignment, ColorKey
@@ -94,6 +95,8 @@ class Panel:
     title_labeler: SubjectLabeler | None = field(init=False, default=None)
     legend_labelers_per_axes: dict[Axes, list[SubjectLabeler]] = field(init=False, default_factory=dict)
     cbar_labelers: list[Labeler] = field(init=False, default_factory=list)
+    corner_labels: list[CornerLabel] = field(init=False, default_factory=list)
+    """One per image keyed by a colorbar of its own subject: what tells the image apart from others on its bar."""
     color_artists: list[tuple[ScalarMappable, PlotInfoColor]] = field(init=False, default_factory=list)
     """What needs a colorbar (images, colored scatter), with its info. The grid decides which colorbars it gets."""
     colorbars: list[Colorbar] = field(init=False, default_factory=list)
@@ -208,13 +211,23 @@ class Panel:
         texts.multiplier_exponent = plt_util.move_cbar_multiplier_to_label(cbar) if is_linear else 0
         return texts
 
-    def wire_colorbar_labeler(self, info: PlotInfoColor, set_text: Callable[[str], None], *, one_line: bool, fallback_parent: SubjectLabeler | None):
-        """Label `info`'s colorbar (which another panel may own) from this panel's tree, so its sublabels can go to
-        this panel's title; without one (e.g. stacked), from `fallback_parent`."""
-        labeler = ColorbarLabeler(set_text, info, one_line=one_line)
+    def wire_colorbar_labeler(self, info: PlotInfoColor, unit_labeler: UnitLabeler, *, fallback_parent: SubjectLabeler | None) -> CornerLabel:
+        """Label `info`'s colorbar (which another panel may own, with `unit_labeler` over every image it keys) from
+        this panel's tree, so its sublabels can go to this panel's title; without one (e.g. stacked), from
+        `fallback_parent`. What's left goes to the image's corner label."""
+        corner_label = CornerLabel.create(self.axes[0], self._get_colors_beneath)
+        self.corner_labels.append(corner_label)
+
+        labeler = ColorbarLabeler(unit_labeler.set_text, unit_labeler)
+        labeler.add_child(SubjectLabeler(corner_label.text.set_text, info))
         if parent := self.title_labeler or fallback_parent:
             parent.add_child(labeler)
         self.cbar_labelers.append(labeler)
+        return corner_label
+
+    def update_corner_label_colors(self):
+        for corner_label in self.corner_labels:
+            corner_label.update_color()
 
     def update_cbar_bottom_texts(self):
         """Move each colorbar's offset (e.g. `+1e3`) below the bar, beside its multiplier. The offset is only known

@@ -3,7 +3,8 @@ from matplotlib.backend_bases import RendererBase
 from matplotlib.figure import Figure
 
 from lib.plotting import plt_util, tick_labels
-from lib.plotting.labeler import SharedColorbarLabel, SubjectLabeler, UnitLabeler
+from lib.plotting.corner_labels import CornerLabel
+from lib.plotting.labeler import SubjectLabeler, UnitLabeler
 from lib.plotting.layout.auto_size import auto_plot_sizes, is_aspect_locked
 from lib.plotting.layout.colorbars import CellModel, ColorbarAssignment, GridModel, assign_colorbars
 from lib.plotting.layout.geometry import sizes_close
@@ -33,6 +34,8 @@ class Grid:
         """Rows `r` whose panels sit flush against those of row `r + 1`, sharing their x axes."""
         self.flush_col_boundaries: set[int] = set()
         """Columns `c` whose panels sit flush against those of column `c + 1`, sharing their y axes."""
+        self.corner_label_groups: list[list[tuple[Panel, CornerLabel]]] = []
+        """The corner labels of the images each colorbar keys, which go in the same corner."""
 
     def setup_ax(self, loc: AxesIdx) -> Axes:
         infos = self.infos[loc]
@@ -131,10 +134,8 @@ class Grid:
         one_line = assignment.orientation == "horizontal"
         infos = [info for _, _, info in keyed]
         if all(info.subject_dim == info.color_dim for info in infos):
-            fallback = UnitLabeler(lambda _: None, "color", infos, line_break_before_unit=not one_line)._get_label()
-            shared = SharedColorbarLabel(texts.top.set_text, fallback)
-            for i, (panel, _, info) in enumerate(keyed):
-                panel.wire_colorbar_labeler(info, shared.setter(i), one_line=one_line, fallback_parent=self.suptitle_labeler)
+            unit_labeler = UnitLabeler(texts.top.set_text, "color", infos, require_display_match=False, line_break_before_unit=not one_line)
+            self.corner_label_groups.append([(panel, panel.wire_colorbar_labeler(info, unit_labeler, fallback_parent=self.suptitle_labeler)) for panel, _, info in keyed])
         else:  # e.g. particles colored by a quantity: no subject to name
             owner.cbar_labelers.append(UnitLabeler(texts.top.set_text, "color", infos, line_break_before_unit=not one_line))
 
@@ -196,3 +197,9 @@ class Grid:
         self.update_bounds()
         self.update_ticks()
         self.update_labels()
+        self.update_corner_label_colors()
+
+    def update_corner_label_colors(self):
+        """Color each corner label against what's beneath it. After the labels, since the text decides what that is."""
+        for panel in self.panels.values():
+            panel.update_corner_label_colors()

@@ -38,6 +38,7 @@ class Plot(ABC):
             self.post_init_fig(DrawMessage(plot_info=self.renderers[0].plot_info, axes=self.fig.axes[0], frame_data=self.renderers[0]._get_data_at_frame(0)))
             run_layout(self.fig, self.grid, self.layout_options)
             self.grid.update_ticks()
+            self.grid.update_corner_label_colors()
 
     def add_hook(self, hook: Hook):
         self.hooks.append(hook)
