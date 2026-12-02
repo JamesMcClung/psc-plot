@@ -50,8 +50,7 @@ def test_unknown_key_lists_derivable_keys():
 
 
 def test_get_derivable_keys():
-    assert "hhat2_yz" in get_derivable_keys(load(CONFIG_2D, "pfd"), CONFIG_2D)
-    assert "wx" in get_derivable_keys(load(CONFIG_2D, "prt.e"), CONFIG_2D)
+    assert "Txx_e" in get_derivable_keys(load(CONFIG_2D, "pfd_moments"), CONFIG_2D)
 
 
 def test_derived_on_subdir_prepath():

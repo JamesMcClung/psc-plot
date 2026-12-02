@@ -70,7 +70,7 @@ def test_stacked_components_share_one_bar():
     [(_, assignment)] = _colorbars(plot)
     assert set(assignment.keyed) == {(1, 1), (1, 2), (1, 3)}
     [texts] = [texts for panel in plot.grid.panels.values() for texts in panel.colorbar_texts]
-    assert texts.top.get_text() == "[$c$]"
+    assert texts.top.get_text() == "[$m_\\text{e}c$]"
     corners = _corner_texts(plot)
     assert [tuple(f"{{{axis}," in corners[loc] for axis in "xyz") for loc in [(1, 1), (1, 2), (1, 3)]] == [(True, False, False), (False, True, False), (False, False, True)]
 

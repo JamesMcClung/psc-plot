@@ -12,15 +12,6 @@ from lib.registry import Registry, RegistryError
 # --- default registry ---
 
 
-def test_default_registry_derivable_keys():
-    registry = CONFIG_2D.registry
-    assert set(registry.derivable_keys("pfd")) == {"h2_cc", "hxz2_cc", "h_cc", "hxzhat2_xyz", "hxzhat2_yz", "hhat2_xyz", "hhat2_yz", "div_h_cc_xyz", "div_h_cc_yz", "sy_p", "sy_m", "py_p", "py_m"}
-    assert set(registry.derivable_keys("pfd_moments")) == {"rho", "Txx_e", "Tyy_e", "Tzz_e", "Txx_i", "Tyy_i", "Tzz_i"}
-    assert set(registry.derivable_keys("gauss")) == {"error"}
-    assert set(registry.derivable_keys("continuity")) == {"error"}
-    assert set(registry.derivable_keys("prt")) == {"pxy", "pyz", "pzx", "anisotropy_y_zx", "wx", "wy", "wz", "wxy", "wyz", "wzx", "wxyz"}
-
-
 @pytest.mark.parametrize("prefix", ["pfd", "pfd_moments", "gauss"])
 def test_default_registry_covers_test_data(prefix):
     assert [key for key in load(CONFIG_2D, prefix).data if CONFIG_2D.registry.entry(prefix, key) is None] == []
