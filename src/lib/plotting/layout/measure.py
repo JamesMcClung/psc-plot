@@ -82,14 +82,15 @@ def _set_frame(grid: Grid, frame: int):
     grid.update_label_texts()
 
 
-def widest_frame_texts(grid: Grid, renderer: RendererBase) -> dict[Text, str]:
-    """For each layout text whose string changes between frames, its widest string (then tallest), to lay out with.
-    Leaves every text as on frame 0. Each distinct string is measured once."""
+def widest_frame_texts(grid: Grid, renderer: RendererBase, texts: list[Text] | None = None) -> dict[Text, str]:
+    """For each of `texts` (by default, those taking layout room) whose string changes between frames, its widest
+    string (then tallest), to lay out with. Leaves every text as on frame 0. Each distinct string is measured once."""
     n_frames = max((len(info.frames_scalar_coord_values) for infos in grid.infos.values() for info in infos), default=1)
     if n_frames <= 1:
         return {}
 
-    texts = _layout_texts(grid)
+    if texts is None:
+        texts = _layout_texts(grid)
     stringss: dict[Text, dict[str, None]] = {text: {} for text in texts}  # a dict keeps the order
     for frame in range(n_frames):
         _set_frame(grid, frame)
