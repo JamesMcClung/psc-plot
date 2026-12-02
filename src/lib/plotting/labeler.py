@@ -227,26 +227,20 @@ class UnitLabeler(Labeler):
 
 
 @dataclass(init=False)
-class YAxisLabeler(SubjectLabeler):
-    """Labels a y axis, `display [unit]`. Its children are the legend entries of lines whose subject is their y dim;
-    when the axis shows a display, that is their subject, so it absorbs it. Sublabels pass through, since it can't
-    show them."""
+class AxisLabeler(SubjectLabeler):
+    """Labels an axis or colorbar, `display [unit]`. Its children are the labels of data whose subject is that
+    display (legend entries, corner labels); when the label shows a display, it's theirs, so it absorbs it.
+    Sublabels pass through, since it can't show them."""
 
-    def __init__(self, set_text: Callable[[str], None]):
+    def __init__(self, set_text: Callable[[str], None], unit_labeler: UnitLabeler):
         super().__init__(set_text)
-        self.unit_labeler = UnitLabeler(set_text, "y", require_display_match=False)
-
-    def is_compatible(self, info: PlotInfo2D) -> bool:
-        return self.unit_labeler.is_compatible(info)
-
-    def add_source(self, info: PlotInfo2D):
-        self.unit_labeler.sources.append(info)
+        self.unit_labeler = unit_labeler
 
     def _rebuild(self):
         for child in self.children:
             child._rebuild()
 
-        # Every child's subject is the display of its y dim, so if the axis shows a display, it's theirs.
+        # Every child's subject is the display it's labeled by, so if the label shows a display, it's theirs.
         if self.unit_labeler.has_common_display():
             self._lift_subject()
 
@@ -269,37 +263,21 @@ class YAxisLabeler(SubjectLabeler):
 
 
 @dataclass(init=False)
-class ColorbarLabeler(SubjectLabeler):
-    """Labels a colorbar whose color dim is its source's subject: `subject (sublabels)`, then `[unit]` on the line
-    below. It keeps the subject rather than offering it up, since the colorbar is where the subject belongs."""
+class YAxisLabeler(AxisLabeler):
+    """Labels a y axis. Its children are the legend entries of lines whose subject is their y dim."""
 
-    def __init__(self, set_text: Callable[[str], None], source: PlotInfoColor, *, one_line: bool = False):
-        super().__init__(set_text, source)
-        self.unit_labeler = UnitLabeler(set_text, "color", [source], include_display=False)
-        self.one_line = one_line
-        """For a horizontal colorbar: the unit beside the subject rather than below it."""
+    def __init__(self, set_text: Callable[[str], None]):
+        super().__init__(set_text, UnitLabeler(set_text, "y", require_display_match=False))
 
-    def _get_label(self) -> str:
-        return (" " if self.one_line else "\n").join(label for label in [super()._get_label(), self.unit_labeler._get_label()] if label)
+    def is_compatible(self, info: PlotInfo2D) -> bool:
+        return self.unit_labeler.is_compatible(info)
 
-    def _get_liftable_subject(self) -> str | None:
-        return None
+    def add_source(self, info: PlotInfo2D):
+        self.unit_labeler.sources.append(info)
 
 
-@dataclass
-class SharedColorbarLabel:
-    """The label of a colorbar keying several images. Each image's `ColorbarLabeler` stays in its own panel's tree
-    (so sublabels that differ between them go to each panel's title) and reports here; the bar shows their label if
-    they agree, else just the subject and unit, which they share by construction."""
-
-    set_text: Callable[[str], None]
-    fallback: str
-    _labels: dict[int, str] = field(default_factory=dict, init=False)
-
-    def setter(self, i: int) -> Callable[[str], None]:
-        return lambda text: self._set(i, text)
-
-    def _set(self, i: int, text: str):
-        self._labels[i] = text
-        labels = set(self._labels.values())
-        self.set_text(labels.pop() if len(labels) == 1 else self.fallback)
+@dataclass(init=False)
+class ColorbarLabeler(AxisLabeler):
+    """Labels a colorbar from one of the images it keys, whose corner label is its one child. Each keyed image has
+    one in its own panel's tree, so sublabels that differ between them can go to each panel's title; they share the
+    bar's `UnitLabeler`, so they all set the same text."""
