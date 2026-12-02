@@ -114,7 +114,8 @@ def test_colorbar_geometry():
 
 
 def test_stacked_panels_flush():
-    fig = make_plot("-w pfd::hx_fc -i t=3 -cv y z loc=1,1 -w pfd::hy_fc -i t=3 --mul 1e-5 -cv y z loc=1,2 -w pfd::hz_fc -i t=3 -cv y z loc=1,3".split())
+    """Separate colorbars (different units or scales, so they can't share one) still line up."""
+    fig = make_plot("-w pfd::hx_fc -i t=3 -cv y z loc=1,1 -w pfd::hy_fc -i t=3 --mul 1e-5 --scale symlog#0.01 -cv y z loc=1,2 -w pfd_moments::px_e -i t=3 -cv y z loc=1,3".split())
     boxes = [_box_in(ax) for ax in _plot_axes(fig)]
     assert len(boxes) == 3
     for upper, lower in zip(boxes[:-1], boxes[1:]):
@@ -217,7 +218,8 @@ def test_layout_independent_of_device_pixel_ratio():
 
 
 def test_colorbars_line_up_down_a_column():
-    fig = make_plot("-w pfd::hx_fc -i t=3 -cv y z loc=1,1 -w pfd::hy_fc -i t=3 --mul 1e-5 -cv y z loc=1,2 -w pfd::hz_fc -i t=3 -cv y z loc=1,3".split())
+    """Separate colorbars (different units or scales, so they can't share one) still line up."""
+    fig = make_plot("-w pfd::hx_fc -i t=3 -cv y z loc=1,1 -w pfd::hy_fc -i t=3 --mul 1e-5 --scale symlog#0.01 -cv y z loc=1,2 -w pfd_moments::px_e -i t=3 -cv y z loc=1,3".split())
     lefts = [_box_in(cax).x0 for cax in _cbar_axes(fig)]
     assert len(lefts) == 3
     assert all(sizes_close(left, lefts[0], DPI) for left in lefts), lefts
