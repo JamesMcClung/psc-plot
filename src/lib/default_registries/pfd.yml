@@ -8,6 +8,26 @@ jx_ec: {display: 'j_x', unit: '|q_\text{e}|/\omega_\text{pe}^{-1}d_\text{e}^2'}
 jy_ec: {display: 'j_y', unit: '|q_\text{e}|/\omega_\text{pe}^{-1}d_\text{e}^2'}
 jz_ec: {display: 'j_z', unit: '|q_\text{e}|/\omega_\text{pe}^{-1}d_\text{e}^2'}
 
+# B averaged onto cell centers, where pfd_moments lives
+hx_cc:
+  display: 'B_x'
+  unit: 'B_0'
+  pipeline:
+    - --copy hx_cc=hx_fc
+    - --recenter x=+
+hy_cc:
+  display: 'B_y'
+  unit: 'B_0'
+  pipeline:
+    - --copy hy_cc=hy_fc
+    - --recenter y=+
+hz_cc:
+  display: 'B_z'
+  unit: 'B_0'
+  pipeline:
+    - --copy hz_cc=hz_fc
+    - --recenter z=+
+
 hxz2_cc:
   display: 'B_x^2 + B_z^2'
   pipeline:
