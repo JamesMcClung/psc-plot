@@ -114,3 +114,33 @@ Tzx_i:
   unit: 'k_Bm_\text{e}c^2'
   pipeline:
     - --derive Tzx_i=(tzx_i-pz_i*jx_i/rho_i)/rho_i
+
+# Field-aligned temperatures, with b = B/|B| from pfd's B averaged onto the cell centers:
+#     T_par  = b.T.b
+#     T_perp = (tr T - T_par)/2
+Tpar_e:
+  display: 'T_{\parallel,\text{e}}'
+  unit: 'k_Bm_\text{e}c^2'
+  pipeline:
+    - --derive bx=pfd::hx_cc
+    - --derive by=pfd::hy_cc
+    - --derive bz=pfd::hz_cc
+    - --derive Tpar_e=(bx^2*Txx_e+by^2*Tyy_e+bz^2*Tzz_e+2*bx*by*Txy_e+2*by*bz*Tyz_e+2*bz*bx*Tzx_e)/(bx^2+by^2+bz^2)
+Tperp_e:
+  display: 'T_{\perp,\text{e}}'
+  unit: 'k_Bm_\text{e}c^2'
+  pipeline:
+    - --derive Tperp_e=(Txx_e+Tyy_e+Tzz_e-Tpar_e)/2
+Tpar_i:
+  display: 'T_{\parallel,\text{i}}'
+  unit: 'k_Bm_\text{e}c^2'
+  pipeline:
+    - --derive bx=pfd::hx_cc
+    - --derive by=pfd::hy_cc
+    - --derive bz=pfd::hz_cc
+    - --derive Tpar_i=(bx^2*Txx_i+by^2*Tyy_i+bz^2*Tzz_i+2*bx*by*Txy_i+2*by*bz*Tyz_i+2*bz*bx*Tzx_i)/(bx^2+by^2+bz^2)
+Tperp_i:
+  display: 'T_{\perp,\text{i}}'
+  unit: 'k_Bm_\text{e}c^2'
+  pipeline:
+    - --derive Tperp_i=(Txx_i+Tyy_i+Tzz_i-Tpar_i)/2
