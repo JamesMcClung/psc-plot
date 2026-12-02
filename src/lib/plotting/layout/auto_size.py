@@ -10,6 +10,9 @@ MIN_DOTS_PER_CELL = 2
 MAX_EQUAL_SCALE_RATIO = 2.5
 """Equal x and y scales may make one side at most this much longer than the other (2, with some wiggle room). Past
 it, equal scale is given up entirely."""
+MAX_SQUARE_CELL_RATIO = 4.0
+"""Without equal scale, images still prefer square cells, but make one side at most this much longer than the other
+for them. Past it, the plot area is held at this ratio."""
 
 
 def _get_equal_scale_aspect(infos: list[PlotInfo2D]) -> float | None:
@@ -34,6 +37,15 @@ def _get_equal_scale_aspect(infos: list[PlotInfo2D]) -> float | None:
     return aspect
 
 
+def _get_square_cell_aspect(infos: list[PlotInfo]) -> float | None:
+    """The plot area's height / width that makes the cells of the images in `infos` square, clamped to
+    `MAX_SQUARE_CELL_RATIO`; `None` if there are no images or their cells' aspects disagree."""
+    aspects = [info.data.shape[0] / info.data.shape[1] for info in infos if isinstance(info, ImageInfo)]
+    if not aspects or not all(math.isclose(other, aspects[0]) for other in aspects):
+        return None
+    return min(max(aspects[0], 1 / MAX_SQUARE_CELL_RATIO), MAX_SQUARE_CELL_RATIO)
+
+
 def auto_plot_size(infos: list[PlotInfo], dpi: float) -> tuple[float, float]:
     """The size, in inches, of the plot area that holds `infos` (all of one panel)."""
     if any(isinstance(info, PolarMeshInfo) for info in infos):
@@ -42,11 +54,13 @@ def auto_plot_size(infos: list[PlotInfo], dpi: float) -> tuple[float, float]:
     infos_2d = [info for info in infos if isinstance(info, PlotInfo2D)]
     aspect = _get_equal_scale_aspect(infos_2d) if infos_2d else None
 
-    if aspect is None:
+    # Square cells are only preferred, not locked like equal scale, so below each side meets its minimum on its own.
+    preferred_aspect = aspect if aspect is not None else _get_square_cell_aspect(infos)
+    if preferred_aspect is None:
         width, height = DEFAULT_PLOT_SIZE
     else:
         area = DEFAULT_PLOT_SIZE[0] * DEFAULT_PLOT_SIZE[1]
-        width, height = math.sqrt(area / aspect), math.sqrt(area * aspect)
+        width, height = math.sqrt(area / preferred_aspect), math.sqrt(area * preferred_aspect)
 
     # Every cell of every image gets at least MIN_DOTS_PER_CELL dots along each side.
     min_width = max((MIN_DOTS_PER_CELL * info.data.shape[1] / dpi for info in infos if isinstance(info, ImageInfo)), default=0.0)

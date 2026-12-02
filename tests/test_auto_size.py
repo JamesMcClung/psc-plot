@@ -25,7 +25,29 @@ def test_line_panel_gets_default_size():
 
 
 def test_small_image_gets_default_area():
-    assert auto_plot_size([_image(16, 8, 1.0, 1.0, same_unit=False)], 100) == pytest.approx((5.0, 3.75))
+    w, h = auto_plot_size([_image(16, 8, 1.0, 1.0, same_unit=False)], 100)
+    assert w * h == pytest.approx(DEFAULT_AREA)
+
+
+def test_image_without_equal_scale_prefers_square_cells():
+    """E.g. a y-t chronogram: different units, but each of its 400x100 cells is as wide as it is tall."""
+    infos = [_image(400, 100, 1.0, 1.0, same_unit=False)]
+    w, h = auto_plot_size(infos, 100)
+    assert w / 400 == pytest.approx(h / 100)
+    assert w * h == pytest.approx(DEFAULT_AREA)
+    assert not is_aspect_locked(infos)
+
+
+def test_square_cells_held_at_4():
+    """Past 4:1, square cells would make the plot area too lopsided, so it's held at 4:1."""
+    w, h = auto_plot_size([_image(64, 4, 1.0, 1.0, same_unit=False)], 100)
+    assert w / h == pytest.approx(4.0)
+    assert w * h == pytest.approx(DEFAULT_AREA)
+
+
+def test_images_with_differing_cell_aspects_get_default_size():
+    infos = [_image(16, 8, 1.0, 1.0, same_unit=False), _image(8, 16, 1.0, 1.0, same_unit=False)]
+    assert auto_plot_size(infos, 100) == pytest.approx((5.0, 3.75))
 
 
 def test_equal_scale_image_keeps_data_aspect():
@@ -35,9 +57,11 @@ def test_equal_scale_image_keeps_data_aspect():
 
 
 def test_equal_scale_dropped_past_2_5():
-    """Past 2.5:1, equal scale is given up entirely: each side is sized on its own, as if the units differed."""
+    """Past 2.5:1, equal scale is given up entirely: the panel is sized as if the units differed, so its cells are
+    square instead."""
     infos = [_image(16, 8, 10.0, 1.0, same_unit=True)]
-    assert auto_plot_size(infos, 100) == pytest.approx((5.0, 3.75))
+    w, h = auto_plot_size(infos, 100)
+    assert w / h == pytest.approx(2.0)
     assert not is_aspect_locked(infos)
 
 
@@ -49,9 +73,10 @@ def test_equal_scale_kept_at_2_5():
 
 
 def test_long_thin_image_sizes_sides_independently():
-    """A 1024x1 image with equal units (e.g. a 1D run plotted vs y and z) doesn't stretch its one row tall."""
+    """A 1024x1 image with equal units (e.g. a 1D run plotted vs y and z) doesn't stretch its one row tall: it's held
+    at 4:1, then only its width grows to fit its cells."""
     w, h = auto_plot_size([_image(1024, 1, 12.8, 0.0125, same_unit=True)], 100)
-    assert (w, h) == pytest.approx((20.48, 3.75))
+    assert (w, h) == pytest.approx((20.48, (DEFAULT_AREA / 4) ** 0.5))
 
 
 def test_big_image_two_dots_per_cell():
