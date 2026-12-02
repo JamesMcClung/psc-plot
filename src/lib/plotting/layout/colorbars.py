@@ -17,7 +17,7 @@ from typing import Literal
 
 type AxesIdx = tuple[int, int]
 type ColorKey = Hashable
-"""What images must agree on to share a colorbar: the display, unit and scale of their color dim."""
+"""What images must agree on to share a colorbar: the unit and scale of their color dim."""
 
 
 @dataclass(frozen=True)

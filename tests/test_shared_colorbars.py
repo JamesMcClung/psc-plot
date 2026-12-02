@@ -12,8 +12,9 @@ DPI = 100.0
 ROW_SAME = "pfd hx_fc --copy -i t=0 -v y z --copy hx_fc -i t=-1 -v y z loc=2,1"
 STACK_SAME = "pfd hx_fc -i t=-1 --copy -v y z --copy hx_fc -v y z loc=1,2"
 STACK_DIFFERENT_TIMES = "pfd hx_fc --copy -i t=0 -v y z --copy hx_fc -i t=-1 -v y z loc=1,2"
-ROW_DIFFERENT = "pfd hx_fc -i t=-1 -v y z loc=1,1 -w hy_fc -v y z loc=2,1"
-WORKED_EXAMPLE = "pfd hx_fc -i t=-1 -v y z loc=1,1 -w hy_fc -v y z loc=2,1 -w hx_fc -v y z loc=1,2 -w hx_fc -v y z loc=2,2"
+ROW_DIFFERENT = "pfd hx_fc -i t=-1 -v y z loc=1,1 -w pfd_moments::px_e -i t=-1 -v y z loc=2,1"
+WORKED_EXAMPLE = "pfd hx_fc -i t=-1 -v y z loc=1,1 -w pfd_moments::px_e -i t=-1 -v y z loc=2,1 -w pfd::hx_fc -v y z loc=1,2 -w pfd::hx_fc -v y z loc=2,2"
+STACK_COMPONENTS = "pfd_moments px_e -i t=-1 -v y z loc=1,1 -w py_e -v y z loc=1,2 -w pz_e -v y z loc=1,3"
 
 
 def _plot(args: str):
@@ -58,10 +59,25 @@ def _corner_texts(plot) -> dict:
     return {loc: "".join(label.text.get_text() for label in panel.corner_labels) for loc, panel in plot.grid.panels.items()}
 
 
-def test_stack_with_differing_sublabels_keeps_separate_bars():
+def test_stack_differing_times_shares_one_bar():
     plot = _plot(STACK_DIFFERENT_TIMES)
-    bars = _colorbars(plot)
-    assert {assignment.keyed for _, assignment in bars} == {((1, 1),), ((1, 2),)}
+    [(_, assignment)] = _colorbars(plot)
+    assert set(assignment.keyed) == {(1, 1), (1, 2)}
+
+
+def test_stacked_components_share_one_bar():
+    plot = _plot(STACK_COMPONENTS)
+    [(_, assignment)] = _colorbars(plot)
+    assert set(assignment.keyed) == {(1, 1), (1, 2), (1, 3)}
+    [texts] = [texts for panel in plot.grid.panels.values() for texts in panel.colorbar_texts]
+    assert texts.top.get_text() == "[$c$]"
+    corners = _corner_texts(plot)
+    assert [tuple(f"{{{axis}," in corners[loc] for axis in "xyz") for loc in [(1, 1), (1, 2), (1, 3)]] == [(True, False, False), (False, True, False), (False, False, True)]
+
+
+def test_different_scales_dont_share():
+    plot = _plot("pfd_moments px_e -i t=-1 -v y z loc=1,1 -w py_e --scale symlog#0.01 -v y z loc=2,1")
+    assert len(_colorbars(plot)) == 2
 
 
 def test_stack_differing_times_label_in_corners():
@@ -140,3 +156,10 @@ def test_panel_with_two_color_quantities_sits_apart():
     plot = _plot("pfd ey_ec -i t=-1 -v y z loc=1,1 -w ey_ec -v y z loc=2,1 -w prt.i -i t=-1 -cv y z color=pz loc=2,1")
     assert plot.grid.flush_col_boundaries == set()
     assert all(assignment.orientation == "vertical" for _, assignment in _colorbars(plot)) and len(_colorbars(plot)) == 3
+
+
+def test_image_and_scatter_colored_by_another_unitless_quantity():
+    """Both unitless, but the scatter has no corner label to name its quantity, so it keeps a bar of its own."""
+    plot = _plot("pfd ey_ec -i t=-1 -v y z -w prt.i -i t=-1 -cv y z color=w loc=1,1")
+    labels = {texts.top.get_text() for panel in plot.grid.panels.values() for texts in panel.colorbar_texts}
+    assert len(_colorbars(plot)) == 2 and any("w" in label for label in labels)

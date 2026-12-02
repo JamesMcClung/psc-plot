@@ -39,8 +39,13 @@ COLORBAR_TEXT_PAD = 4.0
 
 
 def color_key(info: PlotInfoColor) -> ColorKey:
-    """What images must agree on to share a colorbar: their color dim's display, unit and scale."""
-    return (info.dim_displays[info.color_dim], info.dim_units[info.color_dim], info.dim_scales[info.color_dim])
+    """What images must agree on to share a colorbar: their color dim's unit and scale. Not its display: each
+    image's corner label says what the bar can't. Data colored by something other than its subject (e.g. particles
+    colored by a quantity) has no corner label, so the display must agree too."""
+    key = (info.dim_units[info.color_dim], info.dim_scales[info.color_dim])
+    if info.subject_dim != info.color_dim:
+        return (info.dim_displays[info.color_dim], *key)
+    return key
 
 
 @dataclass
@@ -180,19 +185,14 @@ class Panel:
             self.title_labeler.add_child(legend_labeler)
 
     def color_key(self) -> ColorKey | None:
-        """What a colorbar keying this panel's images must show: the display, unit and scale of their color dim.
-        `None` if nothing here needs a colorbar; a key of its own if its images can't share one bar."""
+        """What a colorbar keying this panel's images must show: the unit and scale of their color dim. `None` if
+        nothing here needs a colorbar; a key of its own if its images can't share one bar."""
         keys = {color_key(info) for _, info in self.color_artists}
         if not keys:
             return None
         if self.has_mixed_colors():
             return ("unshareable", id(self))
         [key] = keys
-        if self.title_labeler is None:
-            # Without a title (e.g. stacked), only a colorbar's label can say which coord values each image shows,
-            # so it can only be shared with images showing the same ones on every frame.
-            frames = {tuple(tuple(sorted((dim, float(value)) for dim, value in values.items())) for values in info.frames_scalar_coord_values) for _, info in self.color_artists}
-            key = (key, tuple(sorted(frames)))
         return key
 
     def has_mixed_colors(self) -> bool:
