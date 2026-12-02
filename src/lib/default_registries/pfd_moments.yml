@@ -67,6 +67,21 @@ Tzz_e:
   unit: 'k_Bm_\text{e}c^2'
   pipeline:
     - --derive Tzz_e=(pz_e*jz_e/rho_e-tzz_e)/rho_e
+Txy_e:
+  display: 'T_{xy,\text{e}}'
+  unit: 'k_Bm_\text{e}c^2'
+  pipeline:
+    - --derive Txy_e=(px_e*jy_e/rho_e-txy_e)/rho_e
+Tyz_e:
+  display: 'T_{yz,\text{e}}'
+  unit: 'k_Bm_\text{e}c^2'
+  pipeline:
+    - --derive Tyz_e=(py_e*jz_e/rho_e-tyz_e)/rho_e
+Tzx_e:
+  display: 'T_{zx,\text{e}}'
+  unit: 'k_Bm_\text{e}c^2'
+  pipeline:
+    - --derive Tzx_e=(pz_e*jx_e/rho_e-tzx_e)/rho_e
 
 # ions -> q=+1:
 Txx_i:
@@ -84,3 +99,18 @@ Tzz_i:
   unit: 'k_Bm_\text{e}c^2'
   pipeline:
     - --derive Tzz_i=(tzz_i-pz_i*jz_i/rho_i)/rho_i
+Txy_i:
+  display: 'T_{xy,\text{i}}'
+  unit: 'k_Bm_\text{e}c^2'
+  pipeline:
+    - --derive Txy_i=(txy_i-px_i*jy_i/rho_i)/rho_i
+Tyz_i:
+  display: 'T_{yz,\text{i}}'
+  unit: 'k_Bm_\text{e}c^2'
+  pipeline:
+    - --derive Tyz_i=(tyz_i-py_i*jz_i/rho_i)/rho_i
+Tzx_i:
+  display: 'T_{zx,\text{i}}'
+  unit: 'k_Bm_\text{e}c^2'
+  pipeline:
+    - --derive Tzx_i=(tzx_i-pz_i*jx_i/rho_i)/rho_i
