@@ -17,7 +17,7 @@ from matplotlib.text import Text
 from matplotlib.transforms import Bbox, ScaledTranslation
 
 from lib.plotting import plt_util
-from lib.plotting.style import LEGEND_TEXT_SCALE, scaled_font_size
+from lib.plotting.style import scaled_font_size
 from lib.plotting.ticks import ColorsBeneath
 
 type Corner = Literal["upper left", "upper right", "lower left", "lower right"]
@@ -44,7 +44,7 @@ class CornerLabel:
 
     @staticmethod
     def create(ax: Axes, colors_beneath: ColorsBeneath) -> CornerLabel:
-        text = ax.text(0.0, 0.0, "", fontsize=scaled_font_size("legend.fontsize", LEGEND_TEXT_SCALE), zorder=3)
+        text = ax.text(0.0, 0.0, "", fontsize=scaled_font_size("axes.labelsize"), zorder=3)
         text.set_in_layout(False)
         label = CornerLabel(text, colors_beneath)
         label.place(CORNERS[0])
