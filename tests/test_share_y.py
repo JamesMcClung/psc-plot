@@ -42,6 +42,15 @@ def test_two_lines_share_y():
     _assert_shared(left, right)
 
 
+def test_three_lines_share_y():
+    fig = make_plot("pfd hx_fc -v y loc=1,1 -w hx_fc -v y loc=2,1 -w hx_fc -v y loc=3,1".split())
+    left, middle, right = _main_axes(fig)
+    _assert_shared(left, middle)
+    assert right.get_shared_y_axes().joined(left, right)
+    assert not visible_tick_labels(right.yaxis)
+    assert not right.yaxis.label.get_text()
+
+
 def test_different_units_dont_share():
     fig = make_plot("pfd hx_fc -i t=-1 -v y loc=1,1 -w pfd_moments::px_e -i t=-1 -v y loc=2,1".split())
     left, right = _main_axes(fig)
