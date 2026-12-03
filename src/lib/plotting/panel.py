@@ -118,6 +118,7 @@ class Panel:
     """The panel's axes, main first, then any twin."""
     shared_x_below: Panel | None = field(init=False, default=None)
     shared_y_right: Panel | None = field(init=False, default=None)
+    shared_y_left: Panel | None = field(init=False, default=None)
     inward_ticks: list[InwardTicks] = field(init=False, default_factory=list)
 
     def update_data(self):
@@ -360,13 +361,19 @@ class Panel:
     def share_y_axis(self, right: Panel):
         """Share this panel's y axis with the panel to its right, which `can_share_y_axis` must allow."""
         my_ax, right_ax = self.axes[0], right.axes[0]
-        my_labeler = self.y_labelers_per_axes[my_ax]
+        # In a row of several shared panels, the leftmost one's labeler speaks for all of them.
+        leftmost = self
+        while leftmost.shared_y_left:
+            leftmost = leftmost.shared_y_left
+        my_labeler = leftmost.y_labelers_per_axes[leftmost.axes[0]]
         right_labeler = right.y_labelers_per_axes[right_ax]
 
         right_ax.sharey(my_ax)
         self.shared_y_right = right
+        right.shared_y_left = self
         # One axis, so one bounds setter, over both panels' data: two would each set it, the last one winning.
-        self.bounds_setters_per_axis[(my_ax, "y")].infos.extend(right.bounds_setters_per_axis.pop((right_ax, "y")).infos)
+        # It moves rightward, like `share_x_axis`'s moves down, so the next share along the row finds it.
+        right.bounds_setters_per_axis[(right_ax, "y")].infos.extend(self.bounds_setters_per_axis.pop((my_ax, "y")).infos)
         right_ax.yaxis.set_tick_params(which="both", labelleft=False)
         right_ax.yaxis.offsetText.set_visible(False)
         for info in right_labeler.unit_labeler.sources:
