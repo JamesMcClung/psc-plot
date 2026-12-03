@@ -28,6 +28,26 @@ hz_cc:
     - --copy hz_cc=hz_fc
     - --recenter z=+
 
+# E averaged onto the cell centers: each component sits on an edge, centered along itself
+ex_cc:
+  display: 'E_x'
+  unit: 'E_0'
+  pipeline:
+    - --copy ex_cc=ex_ec
+    - --recenter y,z=+
+ey_cc:
+  display: 'E_y'
+  unit: 'E_0'
+  pipeline:
+    - --copy ey_cc=ey_ec
+    - --recenter x,z=+
+ez_cc:
+  display: 'E_z'
+  unit: 'E_0'
+  pipeline:
+    - --copy ez_cc=ez_ec
+    - --recenter x,y=+
+
 hxz2_cc:
   display: 'B_x^2 + B_z^2'
   pipeline:
