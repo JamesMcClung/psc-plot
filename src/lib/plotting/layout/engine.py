@@ -7,7 +7,7 @@ runs again after the figure is built, so plot areas never move between frames.
 """
 
 import warnings
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 
 import numpy as np
 from matplotlib import pyplot as plt
@@ -45,9 +45,9 @@ class Layout:
     colorbar_boxes: dict[Axes, Box]
     suptitle_top: float
     """Inches from the figure's bottom to the suptitle's top."""
-    shortfall: float = 0.0
+    shortfall: float
     """Inches by which a fixed side of `--figsize` left a plot area short of its minimum size, the most for any."""
-    title_offsets: dict[Axes, float] = field(default_factory=dict)
+    title_offsets: dict[Axes, float]
     """Points to raise each title of a panel with a horizontal colorbar above it: over the bar and its texts."""
 
 
