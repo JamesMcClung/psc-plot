@@ -75,13 +75,13 @@ def _plot(args: str):
     return plot
 
 
-def _variations(panel, label: CornerLabel, renderer) -> dict[Corner, float]:
+def _variations(label: CornerLabel, renderer) -> dict[Corner, float]:
     """Independently of the grid: per corner, the variation beneath the label there. Leaves it where it was."""
     original = label.corner()
     variations = {}
     for corner in CORNERS:
         label.place(corner)
-        variations[corner] = color_variation(panel._get_colors_beneath(label.bbox(renderer)))
+        variations[corner] = color_variation(label.colors_beneath(label.bbox(renderer)))
     label.place(original)
     return variations
 
@@ -91,7 +91,7 @@ def test_group_shares_the_least_varied_corner():
     [group] = plot.grid.corner_label_groups
     [corner] = {label.corner() for _, label in group}
     renderer = plot.fig.canvas.get_renderer()
-    variations = [_variations(panel, label, renderer) for panel, label in group]
+    variations = [_variations(label, renderer) for _, label in group]
     worst = {c: max(v[c] for v in variations) for c in CORNERS}
     assert worst[corner] == pytest.approx(min(worst.values()))
     assert len(set(worst.values())) > 1  # the data decides, not a tie

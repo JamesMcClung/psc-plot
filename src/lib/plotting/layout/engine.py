@@ -20,7 +20,6 @@ from lib.plotting.layout.auto_size import auto_plot_sizes, is_aspect_locked
 from lib.plotting.layout.geometry import Box, Margins, even_figure_size, sizes_close
 from lib.plotting.layout.measure import ColorbarDecorations, PanelDecorations, at_widest_frame_texts, measure_panel, measure_text_height
 from lib.plotting.layout.options import LayoutOptions
-from lib.plotting.panel import Panel
 from lib.plotting.plt_util import color_variation
 
 FIGURE_PAD = 0.1
@@ -325,10 +324,10 @@ def place_corner_labels(grid: Grid):
     with at_widest_frame_texts(grid, renderer, [label.text for group in grid.corner_label_groups for _, label in group]):
         for group in grid.corner_label_groups:
             # A panel overlaying several images stacks their labels, each past the ones before it.
-            per_panel: dict[int, tuple[Panel, list[CornerLabel]]] = {}
+            per_panel: dict[int, list[CornerLabel]] = {}
             for panel, label in group:
-                per_panel.setdefault(id(panel), (panel, []))[1].append(label)
-            for _, labels in per_panel.values():
+                per_panel.setdefault(id(panel), []).append(label)
+            for labels in per_panel.values():
                 offset = 0.0
                 for label in labels:
                     label.stack_offset = offset
@@ -336,14 +335,14 @@ def place_corner_labels(grid: Grid):
                         offset += box.height * 72 / grid.fig.dpi
 
             variations = []
-            for panel, labels in per_panel.values():
+            for labels in per_panel.values():
                 if not any(label.text.get_text() for label in labels):
                     continue
                 variation = {}
                 for corner in CORNERS:
                     for label in labels:
                         label.place(corner)
-                    colors = [panel._get_colors_beneath(box).reshape(-1, 4) for label in labels if (box := label.bbox(renderer))]
+                    colors = [label.colors_beneath(box).reshape(-1, 4) for label in labels if (box := label.bbox(renderer))]
                     variation[corner] = color_variation(np.concatenate(colors))
                 variations.append(variation)
             corner = choose_corner(variations) if variations else CORNERS[0]
