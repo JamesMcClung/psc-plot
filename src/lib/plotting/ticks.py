@@ -27,6 +27,11 @@ SIDES: tuple[Side, ...] = ("left", "right", "bottom", "top")
 _MARKERS = {"bottom": TICKUP, "top": TICKDOWN, "left": TICKRIGHT, "right": TICKLEFT}
 
 
+def _rc_prefix(side: Side, minor: bool) -> str:
+    """The rcParams prefix of a side's major or minor ticks, e.g. `"xtick.major"`."""
+    return f"{'x' if side in ('bottom', 'top') else 'y'}tick.{'minor' if minor else 'major'}"
+
+
 def hide_axis_ticks(ax: Axes):
     """Zero the length of the axes' own ticks, keeping their labels where inward ticks would leave them."""
     for axis_id in ("x", "y"):
@@ -54,7 +59,7 @@ class InwardTicks:
 
         for side in sides:
             for minor in (False, True):
-                rc = f"{'x' if side in ('bottom', 'top') else 'y'}tick.{'minor' if minor else 'major'}"
+                rc = _rc_prefix(side, minor)
                 artist = ax.scatter([], [], s=plt.rcParams[f"{rc}.size"] ** 2, marker=_MARKERS[side], facecolors="none", linewidths=plt.rcParams[f"{rc}.width"], clip_on=False, zorder=2.5)
                 artist.set_in_layout(False)
                 ticks.artists[(side, minor)] = artist
@@ -81,8 +86,7 @@ class InwardTicks:
             artist.set_offsets(offsets)
             artist.set_offset_transform(self._transform(side))  # the offsets; the markers stay in points
 
-            size_key = f"{'x' if side in ('bottom', 'top') else 'y'}tick.{'minor' if minor else 'major'}.size"
-            length = plt.rcParams[size_key] * self.ax.get_figure(root=True).dpi / 72
+            length = plt.rcParams[f"{_rc_prefix(side, minor)}.size"] * self.ax.get_figure(root=True).dpi / 72
             artist.set_edgecolor([plt_util.get_contrasting_color(self.colors_beneath(self._tick_bbox(side, offset, length))) for offset in offsets])
 
     def _tick_bbox(self, side: Side, offset: np.ndarray, length: float) -> Bbox:
