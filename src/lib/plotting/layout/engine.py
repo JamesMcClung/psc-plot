@@ -246,18 +246,18 @@ def compute_layout(grid: Grid, options: LayoutOptions, decorations: dict[AxesIdx
     for loc, panel in grid.panels.items():
         col = loc[0]
         cbar_x = col_x0[col] + col_width[col] + col_axes_right[col] + COLORBAR_PAD
-        for cbar, assignment, cbar_deco in zip(panel.colorbars, panel.colorbar_assignments, decorations[loc].colorbars):
-            if assignment.orientation == "horizontal":
+        for colorbar, cbar_deco in zip(panel.colorbars, decorations[loc].colorbars):
+            if colorbar.assignment.orientation == "horizontal":
                 box = plot_boxes[loc]
                 gap_left, gap_right = _colorbar_gaps(cbar_deco, box.width)
-                colorbar_boxes[cbar.ax] = Box(box.x0 + gap_left, box.y1 + COLORBAR_PAD + cbar_deco.margins.bottom, box.width - gap_left - gap_right, COLORBAR_THICKNESS)
+                colorbar_boxes[colorbar.cbar.ax] = Box(box.x0 + gap_left, box.y1 + COLORBAR_PAD + cbar_deco.margins.bottom, box.width - gap_left - gap_right, COLORBAR_THICKNESS)
                 title_offsets[panel.axes[0]] = plt.rcParams["axes.titlepad"] + _horizontal_colorbar_height(cbar_deco) * 72
                 continue
             # Beside every run it keys, spanning them all.
-            boxes = [plot_boxes[anchor] for anchor in assignment.anchors]
+            boxes = [plot_boxes[anchor] for anchor in colorbar.assignment.anchors]
             y0, y1 = min(box.y0 for box in boxes), max(box.y1 for box in boxes)
             gap_top, gap_bottom = _colorbar_gaps(cbar_deco, y1 - y0)
-            colorbar_boxes[cbar.ax] = Box(cbar_x, y0 + gap_bottom, COLORBAR_THICKNESS, y1 - y0 - gap_top - gap_bottom)
+            colorbar_boxes[colorbar.cbar.ax] = Box(cbar_x, y0 + gap_bottom, COLORBAR_THICKNESS, y1 - y0 - gap_top - gap_bottom)
             cbar_x += COLORBAR_THICKNESS + cbar_deco.margins.right + COLORBAR_PAD
 
     return Layout(fig_width, fig_height, plot_boxes, colorbar_boxes, suptitle_top, shortfall, title_offsets)
@@ -286,7 +286,7 @@ def _layouts_match(a: Layout, b: Layout, dpi: float) -> bool:
 def run_layout(fig: Figure, grid: Grid, options: LayoutOptions):
     """Lay out the figure, once: measure -> place until nothing moves."""
     dpi = options.dpi
-    no_decorations = {loc: PanelDecorations(Margins(), [ColorbarDecorations(Margins(), horizontal=cbar.orientation == "horizontal") for cbar in panel.colorbars]) for loc, panel in grid.panels.items()}
+    no_decorations = {loc: PanelDecorations(Margins(), [ColorbarDecorations(Margins(), horizontal=colorbar.assignment.orientation == "horizontal") for colorbar in panel.colorbars]) for loc, panel in grid.panels.items()}
     layout = compute_layout(grid, options, no_decorations, 0.0)
 
     # Lay out with every text at its widest on any frame, so no frame's text needs more room than it has.

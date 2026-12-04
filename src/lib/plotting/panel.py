@@ -84,6 +84,15 @@ class ColorbarText:
         self.bottom.set_text(" ".join(part for part in [multiplier, shift] if part))
 
 
+@dataclass(frozen=True)
+class PanelColorbar:
+    """A colorbar a panel owns: it's the first the bar attaches to. It may key other panels' images too."""
+
+    cbar: Colorbar
+    assignment: ColorbarAssignment
+    texts: ColorbarText
+
+
 def _get_colorbar_colors_beneath(cbar: Colorbar) -> ColorsBeneath:
     """What's beneath a point of a colorbar: its colormap at the value there."""
 
@@ -103,11 +112,7 @@ class Panel:
     """One per image keyed by a colorbar of its own subject: what tells the image apart from others on its bar."""
     color_artists: list[tuple[ScalarMappable, PlotInfoColor]] = field(init=False, default_factory=list)
     """What needs a colorbar (images, colored scatter), with its info. The grid decides which colorbars it gets."""
-    colorbars: list[Colorbar] = field(init=False, default_factory=list)
-    """The colorbars this panel owns: it's the first they attach to. They may key other panels' images too."""
-    colorbar_assignments: list[ColorbarAssignment] = field(init=False, default_factory=list)
-    """Parallel to `colorbars`."""
-    colorbar_texts: list[ColorbarText] = field(init=False, default_factory=list)
+    colorbars: list[PanelColorbar] = field(init=False, default_factory=list)
     data_setters: list[DataSetter] = field(init=False, default_factory=list)
     x_labelers_per_axes: dict[Axes, UnitLabeler] = field(init=False, default_factory=dict)
     y_labelers_per_axes: dict[Axes, YAxisLabeler] = field(init=False, default_factory=dict)
@@ -201,10 +206,8 @@ class Panel:
 
     def add_colorbar(self, cbar: Colorbar, assignment: ColorbarAssignment, info: PlotInfoColor) -> ColorbarText:
         """Own `cbar`, which keys `info` (and maybe others like it)."""
-        self.colorbars.append(cbar)
-        self.colorbar_assignments.append(assignment)
         texts = ColorbarText.create(cbar)
-        self.colorbar_texts.append(texts)
+        self.colorbars.append(PanelColorbar(cbar, assignment, texts))
 
         # Log and symlog scales label their ticks with the exponent already.
         is_linear = isinstance(info.dim_scales[info.color_dim], LinearScale)
@@ -232,8 +235,8 @@ class Panel:
     def update_cbar_bottom_texts(self):
         """Move each colorbar's offset (e.g. `+1e3`) below the bar, beside its multiplier. The offset is only known
         once the ticks are drawn, so the layout engine calls this after each of its draws."""
-        for texts in self.colorbar_texts:
-            texts.update_bottom()
+        for colorbar in self.colorbars:
+            colorbar.texts.update_bottom()
 
     def wire_data_setter(self, data_setter: DataSetter):
         self.data_setters.append(data_setter)
@@ -298,7 +301,7 @@ class Panel:
     def _tick_label_axes(self) -> list[Axis]:
         """Every axis with tick labels to keep tidy: the plot area's (not polar) and the colorbars'."""
         axes = [axis for ax in self.axes if ax.name != "polar" for axis in (ax.xaxis, ax.yaxis)]
-        return axes + [cbar.long_axis for cbar in self.colorbars]
+        return axes + [colorbar.cbar.long_axis for colorbar in self.colorbars]
 
     def thin_crowded_ticks(self, renderer: RendererBase):
         for axis in self._tick_label_axes():
@@ -316,7 +319,7 @@ class Panel:
             twin = self.axes[1] if len(self.axes) > 1 else None
             self.inward_ticks.append(InwardTicks.for_axes(main, self._get_colors_beneath, twin=twin))
 
-        for cbar in self.colorbars:
+        for cbar in (colorbar.cbar for colorbar in self.colorbars):
             sides = ("bottom", "top") if cbar.orientation == "horizontal" else ("left", "right")
             self.inward_ticks.append(InwardTicks.for_axes(cbar.ax, _get_colorbar_colors_beneath(cbar), sides=sides))
 

@@ -63,7 +63,7 @@ def test_ticks_on_image_follow_the_data():
 def test_cbar_ticks_inward_and_dark_on_white():
     """hx_fc's colormap is white at 0, so the colorbar's tick there is dark."""
     plot = _plot("pfd hx_fc -i t=-1 -v y z")
-    [cbar] = plot.grid.panels[(1, 1)].colorbars
+    [cbar] = [colorbar.cbar for colorbar in plot.grid.panels[(1, 1)].colorbars]
     ticks = _ticks(plot, cbar.ax)
     for side in ("left", "right"):
         artist = ticks.artists[(side, False)]
@@ -99,13 +99,13 @@ def _minor_locs_within(axis) -> list[float]:
 
 def test_log_colorbar_has_minor_ticks():
     plot = _plot("prt.i --bin px=20 pz=20 --scale log --nan0 -v px pz")
-    [cbar] = plot.grid.panels[(1, 1)].colorbars
+    [cbar] = [colorbar.cbar for colorbar in plot.grid.panels[(1, 1)].colorbars]
     assert _minor_locs_within(cbar.ax.yaxis)
 
 
 def test_symlog_colorbar_has_minor_ticks():
     plot = _plot("pfd hx_fc -i t=-1 --scale symlog#.001 -v y z")
-    [cbar] = plot.grid.panels[(1, 1)].colorbars
+    [cbar] = [colorbar.cbar for colorbar in plot.grid.panels[(1, 1)].colorbars]
     assert _minor_locs_within(cbar.ax.yaxis)
 
 

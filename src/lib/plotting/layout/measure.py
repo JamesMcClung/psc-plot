@@ -66,14 +66,14 @@ def measure_panel(panel: Panel, renderer: RendererBase, dpi: float) -> PanelDeco
     min_width = max((two_label_length(ax.xaxis, renderer) for ax in cartesian), default=0.0) / dpi
     min_height = max((two_label_length(ax.yaxis, renderer) for ax in cartesian), default=0.0) / dpi
 
-    return PanelDecorations(_overhang(tight, box, dpi), [measure_colorbar(cbar, renderer, dpi) for cbar in panel.colorbars], (min_width, min_height))
+    return PanelDecorations(_overhang(tight, box, dpi), [measure_colorbar(colorbar.cbar, renderer, dpi) for colorbar in panel.colorbars], (min_width, min_height))
 
 
 def _layout_texts(grid: Grid) -> list[Text]:
     """The texts that take layout room and change between frames: titles, the suptitle and colorbar labels. (Legends
     sit inside their axes.)"""
     texts = [panel.axes[0].title for panel in grid.panels.values()] + [grid.suptitle]
-    return texts + [colorbar_text.top for panel in grid.panels.values() for colorbar_text in panel.colorbar_texts]
+    return texts + [colorbar.texts.top for panel in grid.panels.values() for colorbar in panel.colorbars]
 
 
 def _set_frame(grid: Grid, frame: int):
