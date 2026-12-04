@@ -46,7 +46,11 @@ def even_figure_size(width: float, height: float, dpi: float) -> tuple[float, fl
     """Round each side up to an even number of dots, which mp4 (yuv420p) needs."""
 
     def round_side(inches: float) -> float:
-        dots = inches * dpi
-        return 2 * math.ceil(dots / 2 - SIZE_TOLERANCE_DOTS) / dpi
+        dots = 2 * math.ceil(inches * dpi / 2 - SIZE_TOLERANCE_DOTS)
+        rounded = dots / dpi
+        # Agg truncates `inches * dpi` to whole dots, so e.g. 464 / 100 * 100 = 463.99… would render 463 wide.
+        while rounded * dpi < dots:
+            rounded = math.nextafter(rounded, math.inf)
+        return rounded
 
     return (round_side(width), round_side(height))

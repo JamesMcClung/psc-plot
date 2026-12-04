@@ -19,3 +19,15 @@ def test_sizes_close():
 
 def test_even_figure_size():
     assert even_figure_size(4.005, 3.0, 100) == pytest.approx((4.02, 3.0))
+
+
+@pytest.mark.parametrize("dpi", [72, 100, 150])
+def test_even_figure_size_survives_agg(dpi):
+    """Agg truncates `inches * dpi` to whole dots, so the rounded size must not land a hair below its even count."""
+    from matplotlib.backends.backend_agg import FigureCanvasAgg
+    from matplotlib.figure import Figure
+
+    for dots in range(2, 2000, 2):
+        width, height = even_figure_size(dots / dpi, dots / dpi, dpi)
+        buffer = FigureCanvasAgg(Figure(figsize=(width, height), dpi=dpi)).get_renderer().buffer_rgba()
+        assert buffer.shape[:2] == (dots, dots)
