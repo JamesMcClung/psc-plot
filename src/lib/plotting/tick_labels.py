@@ -19,6 +19,11 @@ _ORIGINAL_DENSITY: weakref.WeakKeyDictionary[Axis, int | str | None] = weakref.W
 """Each axis' locator density before `thin_crowded_ticks` first touched it."""
 
 
+def _min_gap(axis: Axis) -> float:
+    """`TICK_LABEL_MIN_GAP` in display units."""
+    return TICK_LABEL_MIN_GAP * axis.get_figure(root=True).dpi / 72
+
+
 def visible_tick_labels(axis: Axis) -> list[Text]:
     """The labels matplotlib actually draws: those with text, of ticks within the view."""
     lower, upper = sorted(axis.get_view_interval())
@@ -53,7 +58,7 @@ def tuck_tick_labels(axis: Axis, renderer: RendererBase):
 
 
 def _any_overlap(axis: Axis, renderer: RendererBase) -> bool:
-    gap = TICK_LABEL_MIN_GAP * axis.get_figure(root=True).dpi / 72
+    gap = _min_gap(axis)
     extents = [label.get_window_extent(renderer) for label in visible_tick_labels(axis)]
     if isinstance(axis, XAxis):
         spans = sorted((extent.x0, extent.x1) for extent in extents)
@@ -125,7 +130,7 @@ def thin_crowded_ticks(axis: Axis, renderer: RendererBase):
 
 
 def _hide_overlapping(axis: Axis, renderer: RendererBase):
-    gap = TICK_LABEL_MIN_GAP * axis.get_figure(root=True).dpi / 72
+    gap = _min_gap(axis)
     kept = []
     for label in visible_tick_labels(axis):
         extent = label.get_window_extent(renderer)
@@ -171,7 +176,7 @@ def two_label_length(axis: Axis, renderer: RendererBase) -> float:
     if len(placed) < 2:
         return 0.0
 
-    gap = TICK_LABEL_MIN_GAP * axis.get_figure(root=True).dpi / 72
+    gap = _min_gap(axis)
     need = 0.0
     for (fa, wa), (fb, wb) in zip(placed, placed[1:]):
         if fb - fa <= 1e-9:
@@ -191,7 +196,7 @@ def separate_junction_labels(first: Axis, second: Axis, renderer: RendererBase):
     first_labels, second_labels = visible_tick_labels(first), visible_tick_labels(second)
     if not first_labels or not second_labels:
         return
-    gap = TICK_LABEL_MIN_GAP * first.get_figure(root=True).dpi / 72
+    gap = _min_gap(first)
     first_extents = [label.get_window_extent(renderer) for label in first_labels]
     second_extents = [(label, label.get_window_extent(renderer)) for label in second_labels]
     if isinstance(first, XAxis):  # side by side: first's rightmost label, second's leftmost
