@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Callable
 
 import numpy as np
 from matplotlib import pyplot as plt
@@ -27,7 +26,7 @@ from lib.plotting.labeler import ColorbarLabeler, Labeler, SubjectLabeler, UnitL
 from lib.plotting.layout.colorbars import ColorbarAssignment, ColorKey
 from lib.plotting.plot_info import PlotInfo, PlotInfo2D, PlotInfoColor, PolarMeshInfo
 from lib.plotting.style import LEGEND_TEXT_SCALE, scaled_font_size
-from lib.plotting.ticks import InwardTicks
+from lib.plotting.ticks import ColorsBeneath, InwardTicks
 from lib.scale import LinearScale, Scale
 
 type AxAndIdXY = tuple[Axes, AxIdXY]
@@ -85,7 +84,7 @@ class ColorbarText:
         self.bottom.set_text(" ".join(part for part in [multiplier, shift] if part))
 
 
-def _get_colorbar_colors_beneath(cbar: Colorbar) -> Callable[[Bbox], np.ndarray]:
+def _get_colorbar_colors_beneath(cbar: Colorbar) -> ColorsBeneath:
     """What's beneath a point of a colorbar: its colormap at the value there."""
 
     def colors_beneath(bbox: Bbox) -> np.ndarray:
