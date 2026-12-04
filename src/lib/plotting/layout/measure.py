@@ -1,3 +1,5 @@
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
 
 from matplotlib.backend_bases import RendererBase
@@ -111,6 +113,21 @@ def widest_frame_texts(grid: Grid, renderer: RendererBase, texts: list[Text] | N
         text.set_text(frame_0)
         widest[text] = max(strings, key=lambda string: sizes[string])
     return widest
+
+
+@contextmanager
+def at_widest_frame_texts(grid: Grid, renderer: RendererBase, texts: list[Text] | None = None) -> Iterator[None]:
+    """Within, each of `texts` (see `widest_frame_texts`) is set to its widest string over all frames; after, to
+    frame 0's again."""
+    widest = widest_frame_texts(grid, renderer, texts)
+    frame_0 = {text: text.get_text() for text in widest}
+    for text, string in widest.items():
+        text.set_text(string)
+    try:
+        yield
+    finally:
+        for text, string in frame_0.items():
+            text.set_text(string)
 
 
 def measure_text_height(text: Text, renderer: RendererBase, dpi: float) -> float:

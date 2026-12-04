@@ -18,7 +18,7 @@ from lib.plotting.corner_labels import CORNERS, CornerLabel, choose_corner
 from lib.plotting.grid import AxesIdx, Grid
 from lib.plotting.layout.auto_size import auto_plot_sizes, is_aspect_locked
 from lib.plotting.layout.geometry import Box, Margins, even_figure_size, sizes_close
-from lib.plotting.layout.measure import ColorbarDecorations, PanelDecorations, measure_panel, measure_text_height, widest_frame_texts
+from lib.plotting.layout.measure import ColorbarDecorations, PanelDecorations, at_widest_frame_texts, measure_panel, measure_text_height
 from lib.plotting.layout.options import LayoutOptions
 from lib.plotting.panel import Panel
 from lib.plotting.plt_util import color_variation
@@ -291,32 +291,26 @@ def run_layout(fig: Figure, grid: Grid, options: LayoutOptions):
     layout = compute_layout(grid, options, no_decorations, 0.0)
 
     # Lay out with every text at its widest on any frame, so no frame's text needs more room than it has.
-    widest = widest_frame_texts(grid, fig.canvas.get_renderer())
-    frame_0 = {text: text.get_text() for text in widest}
-    for text, string in widest.items():
-        text.set_text(string)
+    with at_widest_frame_texts(grid, fig.canvas.get_renderer()):
+        for _ in range(MAX_LAYOUT_PASSES):
+            apply_layout(fig, grid, layout)
+            fig.draw_without_rendering()
+            grid.adjust_to_draw()
+            fig.draw_without_rendering()
 
-    for _ in range(MAX_LAYOUT_PASSES):
-        apply_layout(fig, grid, layout)
-        fig.draw_without_rendering()
-        grid.adjust_to_draw()
-        fig.draw_without_rendering()
+            renderer = fig.canvas.get_renderer()
+            # Display units are dots at the figure's current dpi, which HiDPI backends scale past `options.dpi`.
+            display_dpi = fig.dpi
+            decorations = {loc: measure_panel(panel, renderer, display_dpi) for loc, panel in grid.panels.items()}
+            new_layout = compute_layout(grid, options, decorations, measure_text_height(grid.suptitle, renderer, display_dpi))
+            if _layouts_match(layout, new_layout, dpi):
+                break
+            layout = new_layout
+        else:
+            apply_layout(fig, grid, layout)
+            fig.draw_without_rendering()
+            grid.adjust_to_draw()
 
-        renderer = fig.canvas.get_renderer()
-        # Display units are dots at the figure's current dpi, which HiDPI backends scale past `options.dpi`.
-        display_dpi = fig.dpi
-        decorations = {loc: measure_panel(panel, renderer, display_dpi) for loc, panel in grid.panels.items()}
-        new_layout = compute_layout(grid, options, decorations, measure_text_height(grid.suptitle, renderer, display_dpi))
-        if _layouts_match(layout, new_layout, dpi):
-            break
-        layout = new_layout
-    else:
-        apply_layout(fig, grid, layout)
-        fig.draw_without_rendering()
-        grid.adjust_to_draw()
-
-    for text, string in frame_0.items():
-        text.set_text(string)
     place_corner_labels(grid)
 
     if layout.shortfall > 0:
@@ -328,37 +322,30 @@ def place_corner_labels(grid: Grid):
     corners, the one whose most varied panel varies least beneath its label. Each label is measured at its widest
     on any frame. Call once the plot areas are placed."""
     renderer = grid.fig.canvas.get_renderer()
-    widest = widest_frame_texts(grid, renderer, [label.text for group in grid.corner_label_groups for _, label in group])
-    frame_0 = {text: text.get_text() for text in widest}
-    for text, string in widest.items():
-        text.set_text(string)
-
-    for group in grid.corner_label_groups:
-        # A panel overlaying several images stacks their labels, each past the ones before it.
-        per_panel: dict[int, tuple[Panel, list[CornerLabel]]] = {}
-        for panel, label in group:
-            per_panel.setdefault(id(panel), (panel, []))[1].append(label)
-        for _, labels in per_panel.values():
-            offset = 0.0
-            for label in labels:
-                label.stack_offset = offset
-                if box := label.bbox(renderer):
-                    offset += box.height * 72 / grid.fig.dpi
-
-        variations = []
-        for panel, labels in per_panel.values():
-            if not any(label.text.get_text() for label in labels):
-                continue
-            variation = {}
-            for corner in CORNERS:
+    with at_widest_frame_texts(grid, renderer, [label.text for group in grid.corner_label_groups for _, label in group]):
+        for group in grid.corner_label_groups:
+            # A panel overlaying several images stacks their labels, each past the ones before it.
+            per_panel: dict[int, tuple[Panel, list[CornerLabel]]] = {}
+            for panel, label in group:
+                per_panel.setdefault(id(panel), (panel, []))[1].append(label)
+            for _, labels in per_panel.values():
+                offset = 0.0
                 for label in labels:
-                    label.place(corner)
-                colors = [panel._get_colors_beneath(box).reshape(-1, 4) for label in labels if (box := label.bbox(renderer))]
-                variation[corner] = color_variation(np.concatenate(colors))
-            variations.append(variation)
-        corner = choose_corner(variations) if variations else CORNERS[0]
-        for _, label in group:
-            label.place(corner)
+                    label.stack_offset = offset
+                    if box := label.bbox(renderer):
+                        offset += box.height * 72 / grid.fig.dpi
 
-    for text, string in frame_0.items():
-        text.set_text(string)
+            variations = []
+            for panel, labels in per_panel.values():
+                if not any(label.text.get_text() for label in labels):
+                    continue
+                variation = {}
+                for corner in CORNERS:
+                    for label in labels:
+                        label.place(corner)
+                    colors = [panel._get_colors_beneath(box).reshape(-1, 4) for label in labels if (box := label.bbox(renderer))]
+                    variation[corner] = color_variation(np.concatenate(colors))
+                variations.append(variation)
+            corner = choose_corner(variations) if variations else CORNERS[0]
+            for _, label in group:
+                label.place(corner)
