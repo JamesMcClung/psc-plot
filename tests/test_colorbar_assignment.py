@@ -5,16 +5,15 @@ import random
 
 import pytest
 
-from lib.plotting.layout.colorbars import CellModel, ColorbarPlan, GridModel, assign_colorbars
+from lib.plotting.layout.colorbars import ColorbarPlan, GridModel, assign_colorbars
 
 E, N = ("E_y", "V/m", "linear"), ("n", "n_0", "linear")
 
 
 def _model(keys: dict, stacks: list[list], shareable: set[int]) -> GridModel:
-    cells = {loc: CellModel(loc, key) for loc, key in keys.items()}
     stacked = {loc for stack in stacks for loc in stack}
     stacks = stacks + [[loc] for loc in keys if loc not in stacked]
-    return GridModel(cells, stacks, shareable)
+    return GridModel(keys, stacks, shareable)
 
 
 def _bars(plan: ColorbarPlan, orientation: str) -> set[tuple]:
@@ -25,10 +24,10 @@ def validate(model: GridModel, plan: ColorbarPlan):
     """Every image keyed exactly once, by a bar of its own key; horizontal bars only above a stack's top; only
     shareable boundaries flush."""
     keyed = [loc for bar in plan.colorbars for loc in bar.keyed]
-    images = [loc for loc, cell in model.cells.items() if cell.color_key is not None]
+    images = [loc for loc, key in model.color_keys.items() if key is not None]
     assert sorted(keyed) == sorted(images), plan
     for bar in plan.colorbars:
-        assert len({model.cells[loc].color_key for loc in bar.keyed}) == 1, bar
+        assert len({model.color_keys[loc] for loc in bar.keyed}) == 1, bar
         if bar.orientation == "horizontal":
             tops = {stack[0] for stack in model.x_stacks}
             assert all(anchor in tops for anchor in bar.anchors), bar
@@ -78,7 +77,7 @@ def test_grid_of_one_key_gets_one_bar():
     validate(model, plan)
     assert plan.flush_col_boundaries == {1}
     [bar] = plan.colorbars
-    assert bar.orientation == "vertical" and set(bar.keyed) == set(model.cells)
+    assert bar.orientation == "vertical" and set(bar.keyed) == set(model.color_keys)
 
 
 def test_users_worked_example():
@@ -150,5 +149,5 @@ def test_every_image_keyed_once(seed: int):
                 stacks[-1].append((col, row))
             else:
                 stacks.append([(col, row)])
-    model = GridModel({loc: CellModel(loc, key) for loc, key in keys.items()}, stacks, {col for col in range(1, ncols) if rng.random() < 0.6})
+    model = GridModel(keys, stacks, {col for col in range(1, ncols) if rng.random() < 0.6})
     validate(model, assign_colorbars(model))

@@ -6,7 +6,7 @@ from lib.plotting import plt_util, tick_labels
 from lib.plotting.corner_labels import CornerLabel
 from lib.plotting.labeler import SubjectLabeler, UnitLabeler
 from lib.plotting.layout.auto_size import auto_plot_sizes, is_aspect_locked
-from lib.plotting.layout.colorbars import CellModel, ColorbarAssignment, GridModel, assign_colorbars
+from lib.plotting.layout.colorbars import ColorbarAssignment, GridModel, assign_colorbars
 from lib.plotting.layout.geometry import sizes_close
 from lib.plotting.layout.options import LayoutOptions
 from lib.plotting.panel import Panel, color_key
@@ -108,7 +108,7 @@ class Grid:
         """Decide which colorbars the images get, and which column boundaries sit flush sharing y axes (they
         constrain each other: see `layout.colorbars`); then share those y axes and make those colorbars. Call
         after `share_x_axes_vertically`."""
-        model = GridModel({loc: CellModel(loc, panel.color_key()) for loc, panel in self.panels.items()}, self._x_stacks(), self._shareable_col_boundaries(options))
+        model = GridModel({loc: panel.color_key() for loc, panel in self.panels.items()}, self._x_stacks(), self._shareable_col_boundaries(options))
         plan = assign_colorbars(model)
 
         for col in sorted(plan.flush_col_boundaries):

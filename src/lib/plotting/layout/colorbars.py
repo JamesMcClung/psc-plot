@@ -21,15 +21,9 @@ type ColorKey = Hashable
 
 
 @dataclass(frozen=True)
-class CellModel:
-    loc: AxesIdx
-    color_key: ColorKey | None
-    """`None` for a panel without an image (or anything else needing a colorbar)."""
-
-
-@dataclass(frozen=True)
 class GridModel:
-    cells: dict[AxesIdx, CellModel]
+    color_keys: dict[AxesIdx, ColorKey | None]
+    """Every panel's color key; `None` for one without an image (or anything else needing a colorbar)."""
     x_stacks: list[list[AxesIdx]]
     """Every panel's stack (runs sharing an x axis, flush), top to bottom; a panel on its own is a stack of one."""
     shareable_col_boundaries: set[int]
@@ -55,8 +49,8 @@ class ColorbarPlan:
 def _row_runs(model: GridModel, flush: set[int]) -> list[list[AxesIdx]]:
     """Each row's runs of panels sitting flush side by side, left to right; rows top to bottom."""
     runs = []
-    for row in sorted({loc[1] for loc in model.cells}):
-        for loc in sorted((loc for loc in model.cells if loc[1] == row), key=lambda loc: loc[0]):
+    for row in sorted({loc[1] for loc in model.color_keys}):
+        for loc in sorted((loc for loc in model.color_keys if loc[1] == row), key=lambda loc: loc[0]):
             previous = runs[-1][-1] if runs and runs[-1][-1][1] == row else None
             if previous and previous[0] + 1 == loc[0] and previous[0] in flush:
                 runs[-1].append(loc)
@@ -67,7 +61,7 @@ def _row_runs(model: GridModel, flush: set[int]) -> list[list[AxesIdx]]:
 
 def _plan(model: GridModel, flush: set[int]) -> ColorbarPlan | None:
     """The colorbars with these column boundaries flush, or `None` if they'd be ambiguous."""
-    key = {loc: cell.color_key for loc, cell in model.cells.items()}
+    key = model.color_keys
     stack_of = {loc: (stack, i) for stack in model.x_stacks for i, loc in enumerate(stack)}
     flush_rows = {stack[i][1] for stack in model.x_stacks for i in range(len(stack) - 1)}
 
