@@ -122,7 +122,7 @@ def setup_fig(plot_infos: list[PlotInfo], options: LayoutOptions) -> tuple[Figur
     adds to them (e.g. hooks)."""
     figure = plt.figure(dpi=options.dpi)
 
-    grid = Grid(figure, plot_infos)
+    grid = Grid(figure, plot_infos, options.dpi)
     for loc, infos in grid.infos.items():
         ax = grid.setup_ax(loc)
         panel = setup_panel(ax, infos)

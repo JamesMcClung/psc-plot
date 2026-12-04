@@ -16,7 +16,6 @@ from matplotlib.figure import Figure
 
 from lib.plotting.corner_labels import CORNERS, CornerLabel, choose_corner
 from lib.plotting.grid import AxesIdx, Grid
-from lib.plotting.layout.auto_size import auto_plot_sizes, is_aspect_locked
 from lib.plotting.layout.geometry import Box, Margins, even_figure_size, sizes_close
 from lib.plotting.layout.measure import ColorbarDecorations, PanelDecorations, at_widest_frame_texts, measure_panel, measure_text_height
 from lib.plotting.layout.options import LayoutOptions
@@ -119,9 +118,8 @@ def _plot_sizes(grid: Grid, options: LayoutOptions, cols: list[int], rows: list[
     """Each panel's plot-area size: the auto size, scaled to fit any fixed side of the figure, and grown to at least
     `min_sizes`. Also returns how many inches short of its minimum a fixed side left a plot area, the most for any
     (0 if none): growing past an auto side is just auto sizing."""
-    dpi = options.dpi
-    auto = auto_plot_sizes(grid.infos, dpi)
-    locked = {loc: is_aspect_locked(infos) for loc, infos in grid.infos.items()}
+    auto = grid.auto_sizes
+    locked = grid.aspect_locked
     sizes = dict(auto)
 
     fixed_width, fixed_height = options.figsize.width, options.figsize.height

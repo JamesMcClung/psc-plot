@@ -17,7 +17,7 @@ type AxesIdx = tuple[int, int]
 
 
 class Grid:
-    def __init__(self, fig: Figure, infos: list[PlotInfo]):
+    def __init__(self, fig: Figure, infos: list[PlotInfo], dpi: float):
         self.fig = fig
         self.infos: dict[AxesIdx, list[PlotInfo]] = {}
         self.panels: dict[AxesIdx, Panel] = {}
@@ -26,6 +26,10 @@ class Grid:
 
         for info in infos:
             self.infos.setdefault(info.axes_index, []).append(info)
+
+        self.auto_sizes = auto_plot_sizes(self.infos, dpi)
+        """Each panel's auto plot-area size, in inches: what sharing is decided from, and the layout starts from."""
+        self.aspect_locked = {loc: is_aspect_locked(infos) for loc, infos in self.infos.items()}
 
         self.ncols = max(idx[0] for idx in self.infos)
         self.nrows = max(idx[1] for idx in self.infos)
@@ -55,23 +59,21 @@ class Grid:
 
         self.panels[loc] = panel
 
-    def _sizes_match(self, a: AxesIdx, b: AxesIdx, side: int, sizes: dict[AxesIdx, tuple[float, float]], options: LayoutOptions) -> bool:
+    def _sizes_match(self, a: AxesIdx, b: AxesIdx, side: int, options: LayoutOptions) -> bool:
         """Whether `a` and `b` have the same auto `side` (0: width, 1: height), and keep it: a fixed `--figsize` side
         scales an aspect-locked plot area in both directions and any other in one, so with a fixed side they must
         both be locked or both not."""
-        if not sizes_close(sizes[a][side], sizes[b][side], options.dpi):
+        if not sizes_close(self.auto_sizes[a][side], self.auto_sizes[b][side], options.dpi):
             return False
         fixed = options.figsize.width is not None or options.figsize.height is not None
-        return not fixed or is_aspect_locked(self.infos[a]) == is_aspect_locked(self.infos[b])
+        return not fixed or self.aspect_locked[a] == self.aspect_locked[b]
 
     def share_x_axes_vertically(self, options: LayoutOptions):
         """Stack panels down each column where they can share an x axis. Plot edges line up across the whole
         grid, so a row boundary is flush only if every column with panels on both sides of it can share there."""
-        sizes = auto_plot_sizes(self.infos, options.dpi)
-
         for row in range(1, self.nrows):
             pairs = [((col, row), (col, row + 1)) for col in range(1, self.ncols + 1) if (col, row) in self.panels and (col, row + 1) in self.panels]
-            if pairs and all(self.panels[above].can_share_x_axis(self.panels[below]) and self._sizes_match(above, below, 0, sizes, options) for above, below in pairs):
+            if pairs and all(self.panels[above].can_share_x_axis(self.panels[below]) and self._sizes_match(above, below, 0, options) for above, below in pairs):
                 for above, below in pairs:
                     self.panels[above].share_x_axis(self.panels[below])
                 self.flush_row_boundaries.add(row)
@@ -83,12 +85,11 @@ class Grid:
         """Columns whose panels could sit flush against the next column's, sharing y axes, colorbars aside. Plot
         edges line up across the whole grid, so every row with panels on both sides must be able to share, and
         plot heights must already match, and stay matched under a fixed `--figsize` side."""
-        sizes = auto_plot_sizes(self.infos, options.dpi)
         shareable = set()
         for col in range(1, self.ncols):
             pairs = self._col_pairs(col)
             # A panel with several color quantities needs a vertical bar for each, so it sits apart from its neighbors.
-            if pairs and all(not self.panels[left].has_mixed_colors() and not self.panels[right].has_mixed_colors() and self.panels[left].can_share_y_axis(self.panels[right]) and self._sizes_match(left, right, 1, sizes, options) for left, right in pairs):
+            if pairs and all(not self.panels[left].has_mixed_colors() and not self.panels[right].has_mixed_colors() and self.panels[left].can_share_y_axis(self.panels[right]) and self._sizes_match(left, right, 1, options) for left, right in pairs):
                 shareable.add(col)
         return shareable
 
