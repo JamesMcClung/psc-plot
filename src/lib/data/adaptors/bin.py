@@ -54,10 +54,7 @@ def _guess_bin_edgess(data: List, keys_to_nbins: dict[VarKey, int | None]) -> li
     # If needed, batch-compute the missing edges
 
     if compute_keys:
-        if isinstance(df, dd.DataFrame):
-            computed_mins, computed_maxs = dask.array.compute(mins_to_compute, maxs_to_compute)
-        else:
-            computed_mins, computed_maxs = mins_to_compute, maxs_to_compute
+        computed_mins, computed_maxs = dask.array.compute(mins_to_compute, maxs_to_compute)
 
         if keys_with_missing_nbins:
             # split bins evenly across remaining dimensions
@@ -71,7 +68,8 @@ def _guess_bin_edgess(data: List, keys_to_nbins: dict[VarKey, int | None]) -> li
 
         for key, min, max in zip(compute_keys, computed_mins, computed_maxs):
             nbins = keys_to_nbins[key]
-            keys_to_edges[key] = np.linspace(min, max, nbins + 1, endpoint=True)
+            scale = data.metadata.var_infos[key].scale
+            keys_to_edges[key] = scale.get_bin_edges(min, max, nbins)
 
     # ensure edges are in same order as bin values
     edgess = [keys_to_edges[key] for key in keys_to_nbins]
@@ -85,7 +83,7 @@ def _step_bin_indices(step_coords: np.ndarray, step_edges: np.ndarray) -> np.nda
     return indices
 
 
-def _histogram_per_step(data: LazyList, keys_to_nbins: dict[VarKey, int | None], bin_edgess: list) -> dask.array.Array:
+def _histogram_per_step(data: LazyList, keys_to_nbins: dict[VarKey, int | None], bin_edgess: list, density: bool = False) -> dask.array.Array:
     """Histogram a partition-aligned `LazyList` one step at a time.
 
     `dask.array.histogramdd` materializes one dense `prod(nbins)` array per dataframe
@@ -123,7 +121,7 @@ def _histogram_per_step(data: LazyList, keys_to_nbins: dict[VarKey, int | None],
         hist, _ = dask.array.histogramdd(
             [columns[key].blocks[start:end] for key in other_keys],
             other_edgess,
-            density=False,
+            density=density,
             weights=columns[weight_key].blocks[start:end] if weight_key else None,
         )
         hists_per_bin[bin_index].append(hist)
@@ -135,8 +133,9 @@ def _histogram_per_step(data: LazyList, keys_to_nbins: dict[VarKey, int | None],
 
 
 class Bin(Adaptor):
-    def __init__(self, key_to_nbins: dict[VarKey, int | None]):
+    def __init__(self, key_to_nbins: dict[VarKey, int | None], density: bool = False):
         self.keys_to_nbins = key_to_nbins
+        self.density = density
 
     def apply_field(self, data: Field) -> Field:
         dim_names_to_bin_size = {}
@@ -172,19 +171,19 @@ class Bin(Adaptor):
 
         if isinstance(data, LazyList):
             if data.metadata.partition_dim in keys_to_nbins and data.metadata.partition_ranges is not None:
-                binned_data = _histogram_per_step(data, keys_to_nbins, bin_edgess)
+                binned_data = _histogram_per_step(data, keys_to_nbins, bin_edgess, self.density)
             else:
                 binned_data, _ = dask.array.histogramdd(
                     [data[key].to_dask_array() for key in keys_to_nbins],
                     bin_edgess,
-                    density=False,
+                    density=self.density,
                     weights=data[data.metadata.weight_key].to_dask_array() if data.metadata.weight_key else None,
                 )
         else:
             binned_data, _ = np.histogramdd(
                 [data[key] for key in keys_to_nbins],
                 bin_edgess,
-                density=False,
+                density=self.density,
                 weights=data[data.metadata.weight_key] if data.metadata.weight_key else None,
             )
 
@@ -213,19 +212,20 @@ class Bin(Adaptor):
         return [f"bin_{subfrags}"]
 
 
-_BIN_FORMAT = "var_key[=nbins]"
+_BIN_FORMAT = f"var_key[=nbins] [density={parse_util.BOOL_FORMAT}]"
 
 
 @arg_parser(
     dest="adaptors",
     flags=["--bin", "-b"],
     metavar=_BIN_FORMAT,
-    help="Bin the data along each of the given variables, which become coordinates. If nbins is unspecified, it is guessed. Note that t is implicitly binned; disable by passing t= (with no nbins). The binned grid stays lazy, so an animation recomputes each frame; pass --compute after --bin to compute the whole grid once instead.",
+    help="Bin list data along each of the given variables, which become coordinates. If nbins is unspecified, it is guessed. Bin edges come from preexisting coordinates if present, else are evenly spaced according to that variable's scale (as set by --scale). Note that t is implicitly binned; disable by passing t= (with no nbins). Coarsens field data.",
     nargs="+",
 )
 def parse_bin(args: list[str]) -> Bin:
     keys_to_nbins = {}
     insert_bin_t = True
+    density = False
 
     for arg in args:
         split_arg = arg.split("=")
@@ -241,6 +241,11 @@ def parse_bin(args: list[str]) -> Bin:
         [key, nbins_arg, *_] = split_arg + [""]
 
         parse_util.parse_identifier(key, "var_key")
+
+        if key == "density" and parse_util.is_bool(nbins_arg):
+            density = parse_util.parse_bool(nbins_arg)
+            continue
+
         nbins = parse_util.parse_optional_number(nbins_arg, "nbins", int)
 
         keys_to_nbins[key] = nbins
@@ -250,4 +255,4 @@ def parse_bin(args: list[str]) -> Bin:
     if insert_bin_t:
         keys_to_nbins["t"] = None
 
-    return Bin(keys_to_nbins)
+    return Bin(keys_to_nbins, density)
