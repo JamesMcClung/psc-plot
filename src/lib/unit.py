@@ -9,7 +9,7 @@ def multiply_unit(unit: Latex, factor: Latex, power: int) -> Latex:
     """`unit` times `factor^power`, combining with a trailing power of `factor`, so that opposite powers cancel."""
     if not factor or power == 0:
         return unit
-    base = f"({factor})" if re.search(r"[\^/(\s]|\\,", factor.latex) else factor.latex
+    base = _raisable(factor.latex)
     trailing = re.search(rf"(?:^|\\,)(?:{re.escape(factor.latex)}|{re.escape(base)}\^\{{(-?\d+)\}})$", unit.latex)
     prefix = unit.latex
     if trailing:
@@ -70,8 +70,12 @@ def _power_factor(factor: str, exponent: float) -> str:
             factor = base
     if exponent == 1:
         return _unwrapped(factor)
-    base = factor if _is_atom(factor) or _is_group(factor) else f"({factor})"
-    return f"{base}^{{{exponent:g}}}"
+    return f"{_raisable(factor)}^{{{exponent:g}}}"
+
+
+def _raisable(latex: str) -> str:
+    """`latex`, parenthesized unless it's one symbol or group, so that a power applies to all of it."""
+    return latex if _is_atom(latex) or _is_group(latex) else f"({latex})"
 
 
 def _is_atom(latex: str) -> bool:
