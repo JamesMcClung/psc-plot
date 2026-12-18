@@ -41,12 +41,23 @@ txy_i: {display: 'T_{xy,\text{i}}', unit: 'n_0m_\text{e}c^2'}
 tyz_i: {display: 'T_{yz,\text{i}}', unit: 'n_0m_\text{e}c^2'}
 tzx_i: {display: 'T_{zx,\text{i}}', unit: 'n_0m_\text{e}c^2'}
 
-# Bulk flows
+# Bulk proper velocities u_a = p_a/(n*m), with n = rho/q; electrons -> q=-1, m=1
+# (ions would need m_i, which the moments don't record)
 ux_e:
   display: 'u_{x,\text{e}}'
   unit: 'c'
   pipeline:
-    - --derive ux_e=px_e
+    - --derive ux_e=-1*px_e/rho_e
+uy_e:
+  display: 'u_{y,\text{e}}'
+  unit: 'c'
+  pipeline:
+    - --derive uy_e=-1*py_e/rho_e
+uz_e:
+  display: 'u_{z,\text{e}}'
+  unit: 'c'
+  pipeline:
+    - --derive uz_e=-1*pz_e/rho_e
 
 # Subtracting the bulk drift and dividing by the number density rho/q leaves the temperature in the local frame:
 #     T_aa = (t_aa - p_a*j_a/rho) * q/rho
