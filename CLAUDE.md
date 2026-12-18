@@ -165,6 +165,8 @@ What stays here is what spans packages: the pipeline overview below, auto-regist
 
 **Fourier dims** come from `VarInfo.to_fourier(angle)`, which stores the original var-info and the `rev`/`rad` angle in `fourier_origin`. `is_fourier()` checks that field, not the `k_` display prefix, and `from_fourier()` restores the original exactly; so any code that copies a `VarInfo` must keep `fourier_origin` (`assign` does, via `dataclasses.replace`).
 
+**Unit algebra** on LaTeX unit strings lives in `src/lib/unit.py` (`multiply_unit`, `power_unit`); adaptors that change a variable's unit (`--fourier`, `--pow`) go through it from `get_modified_unit_latex`. A derived variable's unit still comes from its registry entry, not its pipeline.
+
 ### Derived variables
 
 A derived variable is a registry entry with a `pipeline`: a list of CLI steps (`- --recenter y=-`), each parsed by `parse_steps` (`src/lib/parsing/parse.py`) with the ordinary adaptor flags. Only data adaptors are allowed; hooks, save/show flags, positionals and `--versus` are rejected, and a bad step fails when the registry loads, not when the variable is first used. Single-quote any step containing `: ` or ending in `:` (e.g. `- '--idx y=1:'`), since YAML otherwise reads it as a mapping.
