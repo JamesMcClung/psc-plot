@@ -8,7 +8,7 @@ pz: {display: 'u_z', unit: 'c'}  # deprecated
 ux: {display: 'u_x', unit: 'c'}
 uy: {display: 'u_y', unit: 'c'}
 uz: {display: 'u_z', unit: 'c'}
-q: {display: 'q', unit: '|q_\text{e}|'}
+q: {display: 'q', unit: 'e'}
 m: {display: 'm', unit: 'm_\text{e}'}
 w: {display: 'w'}
 id: {display: '\text{id}'}
