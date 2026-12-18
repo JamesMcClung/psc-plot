@@ -1,29 +1,29 @@
-ex_ec: {display: 'E_x', unit: 'E_0'}
-ey_ec: {display: 'E_y', unit: 'E_0'}
-ez_ec: {display: 'E_z', unit: 'E_0'}
-hx_fc: {display: 'B_x', unit: 'B_0'}
-hy_fc: {display: 'B_y', unit: 'B_0'}
-hz_fc: {display: 'B_z', unit: 'B_0'}
-jx_ec: {display: 'j_x', unit: '|q_\text{e}|/\omega_\text{pe}^{-1}d_\text{e}^2'}
-jy_ec: {display: 'j_y', unit: '|q_\text{e}|/\omega_\text{pe}^{-1}d_\text{e}^2'}
-jz_ec: {display: 'j_z', unit: '|q_\text{e}|/\omega_\text{pe}^{-1}d_\text{e}^2'}
+ex_ec: {display: 'E_x', unit: 'm_\text{e}c\,\omega_\text{pe}/e'}
+ey_ec: {display: 'E_y', unit: 'm_\text{e}c\,\omega_\text{pe}/e'}
+ez_ec: {display: 'E_z', unit: 'm_\text{e}c\,\omega_\text{pe}/e'}
+hx_fc: {display: 'B_x', unit: 'm_\text{e}\omega_\text{pe}/e'}
+hy_fc: {display: 'B_y', unit: 'm_\text{e}\omega_\text{pe}/e'}
+hz_fc: {display: 'B_z', unit: 'm_\text{e}\omega_\text{pe}/e'}
+jx_ec: {display: 'j_x', unit: 'en_0c'}
+jy_ec: {display: 'j_y', unit: 'en_0c'}
+jz_ec: {display: 'j_z', unit: 'en_0c'}
 
 # B averaged onto cell centers, where pfd_moments lives
 hx_cc:
   display: 'B_x'
-  unit: 'B_0'
+  unit: 'm_\text{e}\omega_\text{pe}/e'
   pipeline:
     - --copy hx_cc=hx_fc
     - --recenter x=+
 hy_cc:
   display: 'B_y'
-  unit: 'B_0'
+  unit: 'm_\text{e}\omega_\text{pe}/e'
   pipeline:
     - --copy hy_cc=hy_fc
     - --recenter y=+
 hz_cc:
   display: 'B_z'
-  unit: 'B_0'
+  unit: 'm_\text{e}\omega_\text{pe}/e'
   pipeline:
     - --copy hz_cc=hz_fc
     - --recenter z=+
@@ -31,25 +31,26 @@ hz_cc:
 # E averaged onto the cell centers: each component sits on an edge, centered along itself
 ex_cc:
   display: 'E_x'
-  unit: 'E_0'
+  unit: 'm_\text{e}c\,\omega_\text{pe}/e'
   pipeline:
     - --copy ex_cc=ex_ec
     - --recenter y,z=+
 ey_cc:
   display: 'E_y'
-  unit: 'E_0'
+  unit: 'm_\text{e}c\,\omega_\text{pe}/e'
   pipeline:
     - --copy ey_cc=ey_ec
     - --recenter x,z=+
 ez_cc:
   display: 'E_z'
-  unit: 'E_0'
+  unit: 'm_\text{e}c\,\omega_\text{pe}/e'
   pipeline:
     - --copy ez_cc=ez_ec
     - --recenter x,y=+
 
 hxz2_cc:
   display: 'B_x^2 + B_z^2'
+  unit: '(m_\text{e}\omega_\text{pe}/e)^2'
   pipeline:
     - --copy h2x=hx_fc
     - --pow 2
@@ -61,7 +62,7 @@ hxz2_cc:
 
 h2_cc:
   display: 'B^2'
-  unit: 'B_0^2'
+  unit: '(m_\text{e}\omega_\text{pe}/e)^2'
   pipeline:
     - --copy h2y=hy_fc
     - --pow 2
@@ -70,14 +71,14 @@ h2_cc:
 
 h_cc:
   display: 'B'
-  unit: 'B_0'
+  unit: 'm_\text{e}\omega_\text{pe}/e'
   pipeline:
     - --with h2_cc
     - --pow 0.5
 
 hxzhat2_xyz:
   display: '|\hat{B}_x|^2 + |\hat{B}_z|^2'
-  unit: 'B_0^2'
+  unit: '(m_\text{e}\omega_\text{pe}/e)^2'
   pipeline:
     - --copy bx=hx_fc
     - --fourier dropnyquist x=rad y=rad z=rad
@@ -89,7 +90,7 @@ hxzhat2_xyz:
 
 hxzhat2_yz:
   display: '|\hat{B}_x|^2 + |\hat{B}_z|^2'
-  unit: 'B_0^2'
+  unit: '(m_\text{e}\omega_\text{pe}/e)^2'
   pipeline:
     - --copy bx=hx_fc
     - --fourier dropnyquist y=rad z=rad
@@ -101,7 +102,7 @@ hxzhat2_yz:
 
 hhat2_xyz:
   display: '|\hat{B}|^2'
-  unit: 'B_0^2'
+  unit: '(m_\text{e}\omega_\text{pe}/e)^2'
   pipeline:
     - --copy by=hy_fc
     - --fourier dropnyquist x=rad y=rad z=rad
@@ -110,7 +111,7 @@ hhat2_xyz:
 
 hhat2_yz:
   display: '|\hat{B}|^2'
-  unit: 'B_0^2'
+  unit: '(m_\text{e}\omega_\text{pe}/e)^2'
   pipeline:
     - --copy by=hy_fc
     - --fourier dropnyquist y=rad z=rad
@@ -119,7 +120,7 @@ hhat2_yz:
 
 div_h_cc_xyz:
   display: '\nabla\cdot \vec B'
-  unit: 'B_0/d_\text{e}'
+  unit: 'm_\text{e}\omega_\text{pe}^2/ec'
   pipeline:
     - --copy dhx=hx_fc
     - --idx y=:-1 z=:-1
@@ -134,7 +135,7 @@ div_h_cc_xyz:
 
 div_h_cc_yz:
   display: '\nabla\cdot \vec B'
-  unit: 'B_0/d_\text{e}'
+  unit: 'm_\text{e}\omega_\text{pe}^2/ec'
   pipeline:
     - --copy dhy=hy_fc
     - --idx z=:-1
