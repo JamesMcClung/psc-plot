@@ -88,13 +88,9 @@ def _is_group(latex: str) -> bool:
 
 def _top_level_split(latex: str, separator: str) -> list[str]:
     parts, start, depths = [], 0, _depths(latex)
-    i = 0
-    while i < len(latex):
-        if depths[i] == 0 and latex.startswith(separator, i):
-            parts.append(latex[start:i])
-            i += len(separator)
-            start = i
-        else:
-            i += 1
+    for match in re.finditer(re.escape(separator), latex):
+        if depths[match.start()] == 0:
+            parts.append(latex[start : match.start()])
+            start = match.end()
     parts.append(latex[start:])
     return parts
