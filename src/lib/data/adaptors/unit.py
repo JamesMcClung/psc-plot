@@ -40,12 +40,6 @@ _UNIT_FORMAT = "[var_key=]unit_latex"
 )
 def parse_unit(arg: str) -> Unit:
     if "=" in arg:
-        key_arg, latex_arg = parse_util.parse_optional_assignment(arg, _UNIT_FORMAT)
-        key = parse_util.parse_identifier(key_arg, "var_key")
-    else:
-        key = None
-        latex_arg = arg
-
-    latex = Latex(latex_arg or "")
-
-    return Unit(key, latex)
+        key_arg, latex_arg = parse_util.parse_assignment(arg, _UNIT_FORMAT)
+        return Unit(parse_util.parse_identifier(key_arg, "var_key"), Latex(latex_arg))
+    return Unit(None, Latex(arg))
