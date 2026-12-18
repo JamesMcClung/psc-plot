@@ -1,4 +1,5 @@
 import argparse
+import re
 
 import numpy as np
 import xarray as xr
@@ -35,6 +36,47 @@ def toggle_fourier(da: xr.DataArray, info: VarInfo, f_info: VarInfo) -> xr.DataA
             da = _scale_coord(da, f_info.key, 2 * np.pi)
 
     return da
+
+
+def _multiply_unit(unit: Latex, factor: Latex, power: int) -> Latex:
+    """`unit` times `factor^power`, combining with a trailing power of `factor` so that inverse transforms cancel forward ones."""
+    if not factor or power == 0:
+        return unit
+    base = f"({factor})" if re.search(r"[\^/(\s]|\\,", factor.latex) else factor.latex
+    trailing = re.search(rf"(?:^|\\,)(?:{re.escape(factor.latex)}|{re.escape(base)}\^\{{(-?\d+)\}})$", unit.latex)
+    prefix = unit.latex
+    if trailing:
+        prefix = unit.latex[: trailing.start()]
+        power += int(trailing[1]) if trailing[1] else 1
+    if power == 0:
+        return Latex(_unwrapped(prefix))
+    term = factor.latex if power == 1 else f"{base}^{{{power}}}"
+    if not prefix:
+        return Latex(term)
+    # `a/b\,c` reads as a/(bc)
+    if _has_top_level_slash(prefix):
+        prefix = f"({prefix})"
+    return Latex(f"{prefix}\\,{term}")
+
+
+def _depths(latex: str) -> list[int]:
+    """The bracket depth before each character of `latex`, counting both () and {}."""
+    depths, depth = [], 0
+    for char in latex:
+        depths.append(depth)
+        depth += (char in "({") - (char in ")}")
+    return depths
+
+
+def _has_top_level_slash(latex: str) -> bool:
+    return any(char == "/" and depth == 0 for char, depth in zip(latex, _depths(latex)))
+
+
+def _unwrapped(latex: str) -> str:
+    """`latex` without the parentheses `_multiply_unit` put around it, if it is one parenthesized group."""
+    if latex.startswith("(") and latex.endswith(")") and all(depth > 0 for depth in _depths(latex)[1:]):
+        return latex[1:-1]
+    return latex
 
 
 def _conjugate_info(info: VarInfo, angle: FourierAngle) -> VarInfo:
@@ -84,6 +126,18 @@ class Fourier(MetadataAdaptor):
         # the transformed dims keep their var-infos, alongside their conjugates'
         dim_latexs = [metadata.var_infos[key].display.latex for key in self.dims]
         return Latex(f"\\mathcal{{F}}_{{{','.join(dim_latexs)}}}[{display}]")
+
+    def get_modified_unit_latex(self, metadata: Metadata) -> Latex:
+        # xrft's fft defaults to true_amplitude, approximating the continuous transform: each forward transform multiplies by its dim's unit, each inverse divides by it
+        powers: dict[Latex, int] = {}
+        for key in self.dims:
+            info = metadata.var_infos[key]
+            dim_unit, sign = (info.from_fourier().unit, -1) if info.is_fourier() else (info.unit, 1)
+            powers[dim_unit] = powers.get(dim_unit, 0) + sign
+        unit = metadata.active_var_info.unit
+        for dim_unit, power in powers.items():
+            unit = _multiply_unit(unit, dim_unit, power)
+        return unit
 
     def get_name_fragments(self) -> list[str]:
         dims = ",".join(f"{key}={angle}" for key, angle in self.dims.items())
