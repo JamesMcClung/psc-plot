@@ -137,7 +137,6 @@ def _unit(data) -> str:
 
 
 def test_forward_multiplies_unit_by_dim_unit():
-    # xrft's true_amplitude approximates the continuous transform, integral of B dy
     assert _unit(Fourier({"y": "rad"}).apply(_pfd_hy())) == f"({B_UNIT})\\,d_\\text{{e}}"
 
 
