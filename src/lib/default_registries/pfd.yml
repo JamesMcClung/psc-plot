@@ -11,19 +11,16 @@ jz_ec: {display: 'j_z', unit: 'en_0c'}
 # B averaged onto cell centers, where pfd_moments lives
 hx_cc:
   display: 'B_x'
-  unit: 'm_\text{e}\omega_\text{pe}/e'
   pipeline:
     - --copy hx_cc=hx_fc
     - --recenter x=+
 hy_cc:
   display: 'B_y'
-  unit: 'm_\text{e}\omega_\text{pe}/e'
   pipeline:
     - --copy hy_cc=hy_fc
     - --recenter y=+
 hz_cc:
   display: 'B_z'
-  unit: 'm_\text{e}\omega_\text{pe}/e'
   pipeline:
     - --copy hz_cc=hz_fc
     - --recenter z=+
@@ -31,19 +28,16 @@ hz_cc:
 # E averaged onto the cell centers: each component sits on an edge, centered along itself
 ex_cc:
   display: 'E_x'
-  unit: 'm_\text{e}c\,\omega_\text{pe}/e'
   pipeline:
     - --copy ex_cc=ex_ec
     - --recenter y,z=+
 ey_cc:
   display: 'E_y'
-  unit: 'm_\text{e}c\,\omega_\text{pe}/e'
   pipeline:
     - --copy ey_cc=ey_ec
     - --recenter x,z=+
 ez_cc:
   display: 'E_z'
-  unit: 'm_\text{e}c\,\omega_\text{pe}/e'
   pipeline:
     - --copy ez_cc=ez_ec
     - --recenter x,y=+
@@ -71,7 +65,6 @@ h2_cc:
 
 h_cc:
   display: 'B'
-  unit: 'm_\text{e}\omega_\text{pe}/e'
   pipeline:
     - --with h2_cc
     - --pow 0.5
