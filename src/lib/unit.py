@@ -1,6 +1,8 @@
 """Algebra on units written as LaTeX."""
 
 import re
+from collections import Counter
+from collections.abc import Iterable
 
 from lib.latex import Latex
 
@@ -24,6 +26,16 @@ def multiply_unit(unit: Latex, factor: Latex, power: int) -> Latex:
     if _has_top_level_slash(prefix):
         prefix = f"({prefix})"
     return Latex(f"{prefix}\\,{term}")
+
+
+def multiply_units(unit: Latex, factors: Iterable[tuple[Latex, int]]) -> Latex:
+    """`unit` times each `factor^power`, with a factor's powers summed first."""
+    powers = Counter()
+    for factor, power in factors:
+        powers[factor] += power
+    for factor, power in powers.items():
+        unit = multiply_unit(unit, factor, power)
+    return unit
 
 
 def _depths(latex: str) -> list[int]:

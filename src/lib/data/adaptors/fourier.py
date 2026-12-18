@@ -9,7 +9,7 @@ from lib.data.data_with_attrs import Field, Metadata
 from lib.latex import Latex
 from lib.parsing import parse_util
 from lib.parsing.args_registry import arg_parser
-from lib.unit import multiply_unit
+from lib.unit import multiply_units
 from lib.var_info import FOURIER_ANGLES, FourierAngle, VarInfo
 
 
@@ -88,15 +88,9 @@ class Fourier(MetadataAdaptor):
 
     def get_modified_unit_latex(self, metadata: Metadata) -> Latex:
         # xrft's fft defaults to true_amplitude, approximating the continuous transform: each forward transform multiplies by its dim's unit, each inverse divides by it
-        powers: dict[Latex, int] = {}
-        for key in self.dims:
-            info = metadata.var_infos[key]
-            dim_unit, sign = (info.from_fourier().unit, -1) if info.is_fourier() else (info.unit, 1)
-            powers[dim_unit] = powers.get(dim_unit, 0) + sign
-        unit = metadata.active_var_info.unit
-        for dim_unit, power in powers.items():
-            unit = multiply_unit(unit, dim_unit, power)
-        return unit
+        infos = [metadata.var_infos[key] for key in self.dims]
+        factors = [(info.from_fourier().unit, -1) if info.is_fourier() else (info.unit, 1) for info in infos]
+        return multiply_units(metadata.active_var_info.unit, factors)
 
     def get_name_fragments(self) -> list[str]:
         dims = ",".join(f"{key}={angle}" for key, angle in self.dims.items())
