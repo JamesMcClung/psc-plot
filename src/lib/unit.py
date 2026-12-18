@@ -40,7 +40,57 @@ def _has_top_level_slash(latex: str) -> bool:
 
 
 def _unwrapped(latex: str) -> str:
-    """`latex` without the parentheses `multiply_unit` put around it, if it is one parenthesized group."""
+    """`latex` without its parentheses, if it is one parenthesized group."""
     if latex.startswith("(") and latex.endswith(")") and all(depth > 0 for depth in _depths(latex)[1:]):
         return latex[1:-1]
     return latex
+
+
+# one symbol, e.g. `c`, `d_\text{e}`, `\omega_\text{pe}`, `\text{rad}`
+_COMMAND = r"\\[A-Za-z]+(?:\{[^{}]*\})?"
+_ATOM = rf"(?:{_COMMAND}|[A-Za-z])(?:_(?:\{{(?:[^{{}}]|\{{[^{{}}]*\}})*\}}|{_COMMAND}|[A-Za-z0-9]))?"
+_POWERED = re.compile(r"(?P<base>.+?)\^(?:\{(?P<braced>-?[\d.]+)\}|(?P<digit>\d))")
+
+
+def power_unit(unit: Latex, exponent: float) -> Latex:
+    """`unit^exponent`: each factor of a product is raised, multiplying any power it already has."""
+    if exponent == 1 or not unit:
+        return unit
+    if exponent == 0:
+        return Latex("")
+    factors = [unit.latex] if _has_top_level_slash(unit.latex) else _top_level_split(unit.latex, "\\,")
+    return Latex("\\,".join(_power_factor(factor, exponent) for factor in factors))
+
+
+def _power_factor(factor: str, exponent: float) -> str:
+    if powered := _POWERED.fullmatch(factor):
+        base = powered["base"]
+        if _is_atom(base) or _is_group(base):
+            exponent *= float(powered["braced"] or powered["digit"])
+            factor = base
+    if exponent == 1:
+        return _unwrapped(factor)
+    base = factor if _is_atom(factor) or _is_group(factor) else f"({factor})"
+    return f"{base}^{{{exponent:g}}}"
+
+
+def _is_atom(latex: str) -> bool:
+    return re.fullmatch(_ATOM, latex) is not None
+
+
+def _is_group(latex: str) -> bool:
+    return _unwrapped(latex) != latex
+
+
+def _top_level_split(latex: str, separator: str) -> list[str]:
+    parts, start, depths = [], 0, _depths(latex)
+    i = 0
+    while i < len(latex):
+        if depths[i] == 0 and latex.startswith(separator, i):
+            parts.append(latex[start:i])
+            i += len(separator)
+            start = i
+        else:
+            i += 1
+    parts.append(latex[start:])
+    return parts
