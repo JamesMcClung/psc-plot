@@ -52,11 +52,8 @@ The following variables can be derived: {get_derivable_keys(data, config)}."""
         new_data = data.data.assign(**{key: result})
     else:
         raise TypeError(data.__class__)
-    entry = config.registry.entry(prefix, key)
-    info = entry.var_info
-    if entry.unit_from_pipeline:
-        info = info.assign(unit=final.metadata.active_var_info.unit)
-    new_var_infos[key] = info
+    # the registry's unit, if it gives one, ends the pipeline as a --unit step
+    new_var_infos[key] = config.registry.lookup(prefix, key).assign(unit=final.metadata.active_var_info.unit)
 
     return data.assign(new_data, var_infos=new_var_infos)
 

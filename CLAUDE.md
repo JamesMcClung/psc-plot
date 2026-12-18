@@ -165,7 +165,7 @@ What stays here is what spans packages: the pipeline overview below, auto-regist
 
 **Fourier dims** come from `VarInfo.to_fourier(angle)`, which stores the original var-info and the `rev`/`rad` angle in `fourier_origin`. `is_fourier()` checks that field, not the `k_` display prefix, and `from_fourier()` restores the original exactly; so any code that copies a `VarInfo` must keep `fourier_origin` (`assign` does, via `dataclasses.replace`).
 
-**Unit algebra** on LaTeX unit strings lives in `src/lib/unit.py`; adaptors that change a variable's unit (`--fourier`, `--partial`, `--pow`) go through it from `get_modified_unit_latex`. A derived entry that omits `unit` takes its pipeline's (`RegistryEntry.unit_from_pipeline`); `--derive` doesn't track units, so entries ending in one must give theirs.
+**Unit algebra** on LaTeX unit strings lives in `src/lib/unit.py`; adaptors that change a variable's unit (`--fourier`, `--partial`, `--pow`) go through it from `get_modified_unit_latex`. A derived entry's `unit`, if given, ends its pipeline as a `--unit` step (see `Registry.load`), so one that omits it takes its pipeline's; `--derive` doesn't track units, so entries ending in one must give theirs.
 
 ### Derived variables
 
