@@ -31,6 +31,8 @@ class RegistryError(ValueError): ...
 class RegistryEntry:
     var_info: VarInfo
     pipeline: Pipeline | None = None
+    # a derived entry that omits `unit` labels with the unit its pipeline computes
+    unit_from_pipeline: bool = False
 
 
 def _normalize_prefix(prefix: str | None) -> str | None:
@@ -113,7 +115,7 @@ def _parse_entry(path: Path, prefix: str | None, key: object, raw: object, parse
         except ValueError as e:
             raise RegistryError(f"{where}: {e}") from e
 
-    return RegistryEntry(VarInfo(Latex(display), Latex(unit), geometry, key=key), pipeline)
+    return RegistryEntry(VarInfo(Latex(display), Latex(unit), geometry, key=key), pipeline, unit_from_pipeline=pipeline is not None and "unit" not in raw)
 
 
 class Registry:

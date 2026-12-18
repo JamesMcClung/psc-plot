@@ -84,3 +84,23 @@ def test_reused_pipeline_sees_new_data(tmp_path):
     zeroed = data.with_active(data=data["hx_fc"] * 0, key="hx_fc")
     second = ensure_derived(zeroed, "a", config)["a"]
     xr.testing.assert_allclose(second, xr.ones_like(second))
+
+
+_HX = "hx_fc: {display: 'B_x', unit: 'B'}\n"
+
+
+def _derived_unit(tmp_path, entry: str) -> str:
+    config = write_registry(tmp_path, {"pfd": _HX + entry})
+    return ensure_derived(load(config, "pfd"), "a", config).metadata.var_infos["a"].unit.latex
+
+
+def test_entry_without_unit_takes_pipeline_unit(tmp_path):
+    assert _derived_unit(tmp_path, "a:\n  display: 'a'\n  pipeline: ['--copy a=hx_fc', '--pow 2']\n") == "B^{2}"
+
+
+def test_entry_unit_overrides_pipeline_unit(tmp_path):
+    assert _derived_unit(tmp_path, "a:\n  display: 'a'\n  unit: 'G'\n  pipeline: ['--copy a=hx_fc', '--pow 2']\n") == "G"
+
+
+def test_entry_with_empty_unit_has_no_unit(tmp_path):
+    assert _derived_unit(tmp_path, "a:\n  display: 'a'\n  unit: ''\n  pipeline: ['--copy a=hx_fc', '--pow 2']\n") == ""
