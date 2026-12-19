@@ -1,6 +1,7 @@
-dive: {display: '\nabla\cdot\vec E'}
-rho: {display: '\rho'}
+dive: {display: '\nabla\cdot\vec E', unit: 'en_0/\varepsilon_0'}
+rho: {display: '\rho', unit: 'en_0'}
 error:
   display: '\rho - \nabla\cdot\vec E'
+  unit: 'en_0'
   pipeline:
     - --derive error=rho-dive

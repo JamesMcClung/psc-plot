@@ -89,7 +89,7 @@ SUBARG_DELIM = "#"
 
 
 def parse_assignment(arg: str, arg_format: str, *, delim: str = "=") -> tuple[str, str]:
-    split_arg = arg.split(delim)
+    split_arg = arg.split(delim, 1)
 
     if len(split_arg) != 2:
         fail_format(arg, arg_format)

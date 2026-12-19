@@ -1,67 +1,157 @@
+# PSC's `moment_all` deposits, per cell volume and species:
+# - charge         rho  = sum(w * q)
+# - current        j_a  = sum(w * q * v_a)
+# - momentum       p_a  = sum(w * m * u_a)
+# - kinetic energy t_ab = sum(w * m * u_a * v_b)
+# where u=proper velocity, v=velocity, q=charge, m=mass, w=weight.
+
 rho:
   display: '\rho'
+  unit: 'en_0'
   pipeline:
     - --derive rho=rho_i+rho_e
 
 # electrons
-rho_e: {display: '\rho_\text{e}'}
-jx_e: {display: 'j_{x,\text{e}}'}
-jy_e: {display: 'j_{y,\text{e}}'}
-jz_e: {display: 'j_{z,\text{e}}'}
-px_e: {display: 'u_{x,\text{e}}', unit: 'c'}
-py_e: {display: 'u_{y,\text{e}}', unit: 'c'}
-pz_e: {display: 'u_{z,\text{e}}', unit: 'c'}
-txx_e: {display: 'T_{xx,\text{e}}'}
-tyy_e: {display: 'T_{yy,\text{e}}'}
-tzz_e: {display: 'T_{zz,\text{e}}'}
-txy_e: {display: 'T_{xy,\text{e}}'}
-tyz_e: {display: 'T_{yz,\text{e}}'}
-tzx_e: {display: 'T_{zx,\text{e}}'}
+rho_e: {display: '\rho_\text{e}', unit: 'en_0'}
+jx_e: {display: 'j_{x,\text{e}}', unit: 'en_0c'}
+jy_e: {display: 'j_{y,\text{e}}', unit: 'en_0c'}
+jz_e: {display: 'j_{z,\text{e}}', unit: 'en_0c'}
+px_e: {display: 'p_{x,\text{e}}', unit: 'n_0m_\text{e}c'}
+py_e: {display: 'p_{y,\text{e}}', unit: 'n_0m_\text{e}c'}
+pz_e: {display: 'p_{z,\text{e}}', unit: 'n_0m_\text{e}c'}
+txx_e: {display: 'T_{xx,\text{e}}', unit: 'n_0m_\text{e}c^2'}
+tyy_e: {display: 'T_{yy,\text{e}}', unit: 'n_0m_\text{e}c^2'}
+tzz_e: {display: 'T_{zz,\text{e}}', unit: 'n_0m_\text{e}c^2'}
+txy_e: {display: 'T_{xy,\text{e}}', unit: 'n_0m_\text{e}c^2'}
+tyz_e: {display: 'T_{yz,\text{e}}', unit: 'n_0m_\text{e}c^2'}
+tzx_e: {display: 'T_{zx,\text{e}}', unit: 'n_0m_\text{e}c^2'}
 
-# PSC's `moment_all` deposits, per cell volume: rho = sum(w*q), p_a = sum(w*m*u_a),
-# j_a = sum(w*q*v_a) and t_aa = sum(w*m*u_a*v_a). Subtracting the bulk drift and
-# dividing by the number density n = rho/q leaves the temperature in the local frame:
+# ions
+rho_i: {display: '\rho_\text{i}', unit: 'en_0'}
+jx_i: {display: 'j_{x,\text{i}}', unit: 'en_0c'}
+jy_i: {display: 'j_{y,\text{i}}', unit: 'en_0c'}
+jz_i: {display: 'j_{z,\text{i}}', unit: 'en_0c'}
+px_i: {display: 'p_{x,\text{i}}', unit: 'n_0m_\text{e}c'}
+py_i: {display: 'p_{y,\text{i}}', unit: 'n_0m_\text{e}c'}
+pz_i: {display: 'p_{z,\text{i}}', unit: 'n_0m_\text{e}c'}
+txx_i: {display: 'T_{xx,\text{i}}', unit: 'n_0m_\text{e}c^2'}
+tyy_i: {display: 'T_{yy,\text{i}}', unit: 'n_0m_\text{e}c^2'}
+tzz_i: {display: 'T_{zz,\text{i}}', unit: 'n_0m_\text{e}c^2'}
+txy_i: {display: 'T_{xy,\text{i}}', unit: 'n_0m_\text{e}c^2'}
+tyz_i: {display: 'T_{yz,\text{i}}', unit: 'n_0m_\text{e}c^2'}
+tzx_i: {display: 'T_{zx,\text{i}}', unit: 'n_0m_\text{e}c^2'}
+
+# Bulk proper velocities u_a = p_a/(n*m), with n = rho/q; electrons -> q=-1, m=1
+# (ions would need m_i, which the moments don't record)
+ux_e:
+  display: 'u_{x,\text{e}}'
+  unit: 'c'
+  pipeline:
+    - --derive ux_e=-1*px_e/rho_e
+uy_e:
+  display: 'u_{y,\text{e}}'
+  unit: 'c'
+  pipeline:
+    - --derive uy_e=-1*py_e/rho_e
+uz_e:
+  display: 'u_{z,\text{e}}'
+  unit: 'c'
+  pipeline:
+    - --derive uz_e=-1*pz_e/rho_e
+
+# Subtracting the bulk drift and dividing by the number density rho/q leaves the temperature in the local frame:
 #     T_aa = (t_aa - p_a*j_a/rho) * q/rho
-# The charge is baked into each expression (q = -1 here, so the subtraction is reversed),
-# which is right for PSC's standard e/i kinds but silently wrong for other charges.
+
+# electrons -> q=-1:
 Txx_e:
   display: 'T_{xx,\text{e}}'
+  unit: 'm_\text{e}c^2/k_\text{B}'
   pipeline:
     - --derive Txx_e=(px_e*jx_e/rho_e-txx_e)/rho_e
 Tyy_e:
   display: 'T_{yy,\text{e}}'
+  unit: 'm_\text{e}c^2/k_\text{B}'
   pipeline:
     - --derive Tyy_e=(py_e*jy_e/rho_e-tyy_e)/rho_e
 Tzz_e:
   display: 'T_{zz,\text{e}}'
+  unit: 'm_\text{e}c^2/k_\text{B}'
   pipeline:
     - --derive Tzz_e=(pz_e*jz_e/rho_e-tzz_e)/rho_e
+Txy_e:
+  display: 'T_{xy,\text{e}}'
+  unit: 'm_\text{e}c^2/k_\text{B}'
+  pipeline:
+    - --derive Txy_e=(px_e*jy_e/rho_e-txy_e)/rho_e
+Tyz_e:
+  display: 'T_{yz,\text{e}}'
+  unit: 'm_\text{e}c^2/k_\text{B}'
+  pipeline:
+    - --derive Tyz_e=(py_e*jz_e/rho_e-tyz_e)/rho_e
+Tzx_e:
+  display: 'T_{zx,\text{e}}'
+  unit: 'm_\text{e}c^2/k_\text{B}'
+  pipeline:
+    - --derive Tzx_e=(pz_e*jx_e/rho_e-tzx_e)/rho_e
 
-# ions
-rho_i: {display: '\rho_\text{i}'}
-jx_i: {display: 'j_{x,\text{i}}'}
-jy_i: {display: 'j_{y,\text{i}}'}
-jz_i: {display: 'j_{z,\text{i}}'}
-px_i: {display: 'u_{x,\text{i}}', unit: 'c'}
-py_i: {display: 'u_{y,\text{i}}', unit: 'c'}
-pz_i: {display: 'u_{z,\text{i}}', unit: 'c'}
-txx_i: {display: 'T_{xx,\text{i}}'}
-tyy_i: {display: 'T_{yy,\text{i}}'}
-tzz_i: {display: 'T_{zz,\text{i}}'}
-txy_i: {display: 'T_{xy,\text{i}}'}
-tyz_i: {display: 'T_{yz,\text{i}}'}
-tzx_i: {display: 'T_{zx,\text{i}}'}
-
-# q = +1
+# ions -> q=+1:
 Txx_i:
   display: 'T_{xx,\text{i}}'
+  unit: 'm_\text{e}c^2/k_\text{B}'
   pipeline:
     - --derive Txx_i=(txx_i-px_i*jx_i/rho_i)/rho_i
 Tyy_i:
   display: 'T_{yy,\text{i}}'
+  unit: 'm_\text{e}c^2/k_\text{B}'
   pipeline:
     - --derive Tyy_i=(tyy_i-py_i*jy_i/rho_i)/rho_i
 Tzz_i:
   display: 'T_{zz,\text{i}}'
+  unit: 'm_\text{e}c^2/k_\text{B}'
   pipeline:
     - --derive Tzz_i=(tzz_i-pz_i*jz_i/rho_i)/rho_i
+Txy_i:
+  display: 'T_{xy,\text{i}}'
+  unit: 'm_\text{e}c^2/k_\text{B}'
+  pipeline:
+    - --derive Txy_i=(txy_i-px_i*jy_i/rho_i)/rho_i
+Tyz_i:
+  display: 'T_{yz,\text{i}}'
+  unit: 'm_\text{e}c^2/k_\text{B}'
+  pipeline:
+    - --derive Tyz_i=(tyz_i-py_i*jz_i/rho_i)/rho_i
+Tzx_i:
+  display: 'T_{zx,\text{i}}'
+  unit: 'm_\text{e}c^2/k_\text{B}'
+  pipeline:
+    - --derive Tzx_i=(tzx_i-pz_i*jx_i/rho_i)/rho_i
+
+# Field-aligned temperatures, with b = B/|B| from pfd's B averaged onto the cell centers:
+#     T_par  = b.T.b
+#     T_perp = (tr T - T_par)/2
+Tpar_e:
+  display: 'T_{\parallel,\text{e}}'
+  unit: 'm_\text{e}c^2/k_\text{B}'
+  pipeline:
+    - --derive bx=pfd::hx_cc
+    - --derive by=pfd::hy_cc
+    - --derive bz=pfd::hz_cc
+    - --derive Tpar_e=(bx^2*Txx_e+by^2*Tyy_e+bz^2*Tzz_e+2*bx*by*Txy_e+2*by*bz*Tyz_e+2*bz*bx*Tzx_e)/(bx^2+by^2+bz^2)
+Tperp_e:
+  display: 'T_{\perp,\text{e}}'
+  unit: 'm_\text{e}c^2/k_\text{B}'
+  pipeline:
+    - --derive Tperp_e=(Txx_e+Tyy_e+Tzz_e-Tpar_e)/2
+Tpar_i:
+  display: 'T_{\parallel,\text{i}}'
+  unit: 'm_\text{e}c^2/k_\text{B}'
+  pipeline:
+    - --derive bx=pfd::hx_cc
+    - --derive by=pfd::hy_cc
+    - --derive bz=pfd::hz_cc
+    - --derive Tpar_i=(bx^2*Txx_i+by^2*Tyy_i+bz^2*Tzz_i+2*bx*by*Txy_i+2*by*bz*Tyz_i+2*bz*bx*Tzx_i)/(bx^2+by^2+bz^2)
+Tperp_i:
+  display: 'T_{\perp,\text{i}}'
+  unit: 'm_\text{e}c^2/k_\text{B}'
+  pipeline:
+    - --derive Tperp_i=(Txx_i+Tyy_i+Tzz_i-Tpar_i)/2

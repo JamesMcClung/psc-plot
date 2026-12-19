@@ -65,3 +65,22 @@ def test_display_and_name_fragments():
     partial = parse_partial(["y=+"])
     assert partial.apply(_pfd_hy()).metadata.var_infos["hy_fc"].display.latex == r"\partial_{y}B_y"
     assert partial.get_name_fragments() == ["partial_truncate_y=+1"]
+
+
+B_UNIT = "m_\\text{e}\\omega_\\text{pe}/e"
+
+
+def _unit_after(adaptor) -> str:
+    return adaptor.apply(_pfd_hy()).metadata.active_var_info.unit.latex
+
+
+def test_diff_keeps_unit():
+    assert _unit_after(parse(["y=+"])) == B_UNIT
+
+
+def test_partial_divides_unit_by_dim_unit():
+    assert _unit_after(parse_partial(["y=+"])) == f"({B_UNIT})\\,d_\\text{{e}}^{{-1}}"
+
+
+def test_partial_combines_dims_with_one_unit():
+    assert _unit_after(parse_partial(["y=+", "z=+"])) == f"({B_UNIT})\\,d_\\text{{e}}^{{-2}}"

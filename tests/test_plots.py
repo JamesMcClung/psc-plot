@@ -253,7 +253,7 @@ def test_static_scatter_bp():
 @pytest.mark.mpl_image_compare(**MPL_KWARGS)
 def test_hamscan():
     """Archetypal scan for hammerhead distributions ("hams")."""
-    return make_plot("prt.e -i t=-1 --with pzx --bin y py=20 pzx=20 t= -cv py pzx time=y".split(), data_dir="test-2d")
+    return make_plot("prt.e -i t=-1 --derive pzx=(pz^2+px^2)^.5 --bin y py=20 pzx=20 t= -cv py pzx time=y".split(), data_dir="test-2d")
 
 
 # --- Particle moments ---
