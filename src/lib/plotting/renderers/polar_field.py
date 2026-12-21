@@ -47,9 +47,9 @@ class PolarFieldRenderer(Renderer[Field, SpatialDimsRTheta, PolarMeshInfo]):
                 color_dim: frame_data.metadata.var_infos[color_dim].display,
             },
             dim_units={
-                r_dim: frame_data.metadata.var_infos[r_dim].unit.to_latex(),
-                theta_dim: frame_data.metadata.var_infos[theta_dim].unit.to_latex(),
-                color_dim: frame_data.metadata.var_infos[color_dim].unit.to_latex(),
+                r_dim: frame_data.metadata.var_infos[r_dim].unit,
+                theta_dim: frame_data.metadata.var_infos[theta_dim].unit,
+                color_dim: frame_data.metadata.var_infos[color_dim].unit,
             },
             axes_index=self.plot_target.axes_loc,
         )
@@ -58,7 +58,7 @@ class PolarFieldRenderer(Renderer[Field, SpatialDimsRTheta, PolarMeshInfo]):
             if coord.shape == ():
                 plot_info.scalar_coord_values[dim] = coord
                 plot_info.dim_displays[dim] = frame_data.metadata.var_infos[dim].display
-                plot_info.dim_units[dim] = frame_data.metadata.var_infos[dim].unit.to_latex()
+                plot_info.dim_units[dim] = frame_data.metadata.var_infos[dim].unit
 
         return plot_info
 

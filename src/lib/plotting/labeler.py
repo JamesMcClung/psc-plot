@@ -7,6 +7,12 @@ from typing import Callable, Literal
 from lib.data.types import VarKey
 from lib.latex import Latex
 from lib.plotting.plot_info import PlotInfo, PlotInfo2D, PlotInfoColor, PlotInfoMaybeColor
+from lib.unit import DIMENSIONLESS, UNKNOWN, Unit
+
+
+def _labeled_unit(unit: Unit) -> Unit:
+    # both render as nothing, so they can share a label
+    return DIMENSIONLESS if unit == UNKNOWN else unit
 
 
 @dataclass
@@ -207,19 +213,25 @@ class UnitLabeler(Labeler):
                 assert isinstance(info, (PlotInfoColor, PlotInfoMaybeColor)) and info.color_dim
                 return info.color_dim
 
-    def _get_label(self) -> str:
+    def _get_label_parts(self) -> tuple[str, Unit | None]:
+        """What the label says: its display text, and its unit (`None` without sources). Labels that agree on these
+        read alike, up to the order the unit's atoms render in."""
         keys = [self._get_key(info) for info in self.sources]
 
         displays = self._named_displays()
         if self.require_display_match and len(displays) > 1:
             raise ValueError(f"{self.axis_name} displays must all be the same, but found {displays}")
 
-        units = {info.dim_units[key] for info, key in zip(self.sources, keys)}
-        if len(units) > 1:
-            raise ValueError(f"{self.axis_name} units must all be the same, but found {units}")
+        units = [_labeled_unit(info.dim_units[key]) for info, key in zip(self.sources, keys)]
+        if len(set(units)) > 1:
+            raise ValueError(f"{self.axis_name} units must all be the same, but found {set(units)}")
 
         display = displays.pop().maybe_with_dollars() if self.include_display and len(displays) == 1 else ""
-        unit = units.pop().maybe_with_dollars() if len(units) == 1 else ""
+        return display, units[0] if units else None
+
+    def _get_label(self) -> str:
+        display, unit = self._get_label_parts()
+        unit = unit.to_latex().maybe_with_dollars() if unit else ""
 
         if display and unit:
             return f"{display}{'\n' if self.line_break_before_unit else ' '}[{unit}]"

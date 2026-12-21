@@ -44,9 +44,9 @@ class Field2dRenderer(Renderer[Field, SpatialDimsXY, ImageInfo]):
                 color_dim: frame_data.metadata.var_infos[color_dim].display,
             },
             dim_units={
-                x_dim: frame_data.metadata.var_infos[x_dim].unit.to_latex(),
-                y_dim: frame_data.metadata.var_infos[y_dim].unit.to_latex(),
-                color_dim: frame_data.metadata.var_infos[color_dim].unit.to_latex(),
+                x_dim: frame_data.metadata.var_infos[x_dim].unit,
+                y_dim: frame_data.metadata.var_infos[y_dim].unit,
+                color_dim: frame_data.metadata.var_infos[color_dim].unit,
             },
             axes_index=self.plot_target.axes_loc,
         )
@@ -55,7 +55,7 @@ class Field2dRenderer(Renderer[Field, SpatialDimsXY, ImageInfo]):
             if coord.shape == ():
                 plot_info.scalar_coord_values[dim] = coord
                 plot_info.dim_displays[dim] = frame_data.metadata.var_infos[dim].display
-                plot_info.dim_units[dim] = frame_data.metadata.var_infos[dim].unit.to_latex()
+                plot_info.dim_units[dim] = frame_data.metadata.var_infos[dim].unit
 
         return plot_info
 

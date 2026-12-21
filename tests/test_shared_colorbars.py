@@ -75,6 +75,13 @@ def test_stacked_components_share_one_bar():
     assert [tuple(f"{{{axis}," in corners[loc] for axis in "xyz") for loc in [(1, 1), (1, 2), (1, 3)]] == [(True, False, False), (False, True, False), (False, False, True)]
 
 
+def test_images_with_reordered_units_share_a_colorbar():
+    args = ["pfd", "hx_fc", "--copy", "-i", "t=0", "--unit", "m c", "-v", "y", "z", "--copy", "hx_fc", "-i", "t=-1", "--unit", "c m", "-v", "y", "z", "loc=2,1"]
+    plot = compile_plot_pipeline(parse_args(args), PscPlotConfig.create_minimal(data_root=_DATA_DIR / "test-2d")).run_plot()
+    plot._initialize()
+    assert len(_colorbars(plot)) == 1
+
+
 def test_different_scales_dont_share():
     plot = _plot("pfd_moments px_e -i t=-1 -v y z loc=1,1 -w py_e --scale symlog#0.01 -v y z loc=2,1")
     assert len(_colorbars(plot)) == 2

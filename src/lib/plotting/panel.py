@@ -358,7 +358,7 @@ class Panel:
             return False
         # The shared label must read as each panel's own did, e.g. both B_x, or both just [c].
         merged = UnitLabeler(my_labeler.set_text, "y", my_labeler.sources + right_labeler.sources, require_display_match=False)
-        return my_labeler._get_label() == right_labeler._get_label() == merged._get_label()
+        return my_labeler._get_label_parts() == right_labeler._get_label_parts() == merged._get_label_parts()
 
     def share_y_axis(self, right: Panel):
         """Share this panel's y axis with the panel to its right, which `can_share_y_axis` must allow."""
