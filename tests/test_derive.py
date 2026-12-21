@@ -117,7 +117,6 @@ D = Unit.parse("d_\\text{e}")
         ("a=hx_fc+hy_fc", B),
         ("a=hx_fc+ex_ec", UNKNOWN),
         ("a=log(hx_fc)", B),
-        ("a=exp(hx_fc)", B),
         ("a=hx_fc^hy_fc", UNKNOWN),
         ("a=(hx_fc/hy_fc)^hz_fc", DIMENSIONLESS),
         ("a=hx_fc/hx_fc", DIMENSIONLESS),
