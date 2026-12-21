@@ -10,7 +10,7 @@ uy: {display: 'u_y', unit: 'c'}
 uz: {display: 'u_z', unit: 'c'}
 q: {display: 'q', unit: 'e'}
 m: {display: 'm', unit: 'm_\text{e}'}
-w: {display: 'w'}
+w: {display: 'w', unit: '\text{prt}'}
 id: {display: '\text{id}'}
 tag: {display: '\text{tag}'}
 f: {display: 'f'}
