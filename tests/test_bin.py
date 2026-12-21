@@ -20,6 +20,7 @@ from conftest import CONFIG_2D
 from lib.data.data_with_attrs import Field, List
 from lib.parsing.parse import parse_args
 from lib.run.compile import compile_plot_pipeline
+from lib.unit import DIMENSIONLESS, Unit
 
 
 def _pull_world(argv: str):
@@ -181,3 +182,27 @@ def test_explicit_time_bins_match_numpy(n_t_bins):
     )
 
     np.testing.assert_allclose(np.asarray(binned.transpose("y", "py", "t")), expected, rtol=1e-6)
+
+
+# --- units ---
+
+
+def _f_unit(argv: str) -> Unit:
+    return _pull_active(argv).metadata.active_var_info.unit
+
+
+def test_bin_counts_take_the_weight_unit():
+    assert _f_unit("prt.i --bin y=8 py=16 -v y py") == Unit.parse("\\text{prt}")
+
+
+def test_bin_density_is_per_binned_units():
+    assert _f_unit("prt.i --bin y=8 py=16 density=true -v y py") == DIMENSIONLESS / Unit.parse("d_\\text{e} c")
+
+
+def test_bin_density_ignores_collapsed_dims():
+    assert _f_unit("prt.i -i t=-1 --bin y=8 py=16 t density=true -v y py") == DIMENSIONLESS / Unit.parse("d_\\text{e} c")
+
+
+def test_bin_density_of_a_computed_list_is_also_per_time():
+    # one histogram over every dim, t included, normalizes over t too
+    assert _f_unit("prt.i -c --bin y=8 py=16 density=true -v y py") == DIMENSIONLESS / Unit.parse("d_\\text{e} c \\omega_\\text{pe}^{-1}")
