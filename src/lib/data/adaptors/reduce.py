@@ -8,6 +8,7 @@ from lib.data.data_with_attrs import Field
 from lib.latex import Latex
 from lib.parsing import parse_util
 from lib.parsing.args_registry import arg_parser
+from lib.unit import UNKNOWN, Unit
 
 
 class ReduceFunc(typing.Protocol):
@@ -18,22 +19,40 @@ class ModifyDisplayLatex(typing.Protocol):
     def __call__(self, display_latex: str, dim_names: list[str]) -> str: ...
 
 
-REDUCE_FUNCS: dict[str, tuple[ReduceFunc, ModifyDisplayLatex]] = {
+class ModifyUnit(typing.Protocol):
+    def __call__(self, unit: Unit, dim_units: list[Unit]) -> Unit: ...
+
+
+def _same_unit(unit: Unit, dim_units: list[Unit]) -> Unit:
+    return unit
+
+
+def _times_dim_units(unit: Unit, dim_units: list[Unit]) -> Unit:
+    for dim_unit in dim_units:
+        unit *= dim_unit
+    return unit
+
+
+REDUCE_FUNCS: dict[str, tuple[ReduceFunc, ModifyDisplayLatex, ModifyUnit]] = {
     "mean": (
         lambda da, dim_names: da.reduce(np.nanmean, dim_names),
         lambda display_latex, dim_names: f"\\langle {display_latex}\\rangle_{{{','.join(dim_names)}}}",
+        _same_unit,
     ),
     "integrate": (
         lambda da, dim_names: da.integrate(dim_names),
         lambda display_latex, dim_names: f"\\int \\text{{d}}{'\\text{d}'.join(dim_names)}\\,({display_latex})",
+        _times_dim_units,
     ),
     "max": (
         lambda da, dim_names: da.max(dim_names, skipna=True),
         lambda display_latex, dim_names: f"\\max_{{{','.join(dim_names)}}}({display_latex})",
+        _same_unit,
     ),
     "min": (
         lambda da, dim_names: da.min(dim_names, skipna=True),
         lambda display_latex, dim_names: f"\\min_{{{','.join(dim_names)}}}({display_latex})",
+        _same_unit,
     ),
 }
 
@@ -46,7 +65,7 @@ class Reduce(Adaptor):
     def apply_field(self, data: Field) -> Field:
         if not self.dim_names:
             return data
-        reduce_func, modify_display_latex = REDUCE_FUNCS[self.func_name]
+        reduce_func, modify_display_latex, modify_unit = REDUCE_FUNCS[self.func_name]
         da = data.require_active_subdata()
         info = data.metadata.active_var_info
 
@@ -55,6 +74,8 @@ class Reduce(Adaptor):
         labeled_dims = [var_infos[dim].display.latex if dim in var_infos else dim for dim in self.dim_names if da.sizes[dim] > 1]
         if labeled_dims and info.display:
             info = info.assign(display=Latex(modify_display_latex(info.display.latex, labeled_dims)))
+        # every dim, length 1 or not: integrating over one still gives its unit
+        info = info.assign(unit=modify_unit(info.unit, [var_infos[dim].unit if dim in var_infos else UNKNOWN for dim in self.dim_names]))
 
         return data.with_active(data=reduce_func(da, self.dim_names), info=info)
 
