@@ -44,7 +44,6 @@ ez_cc:
 
 hxz2_cc:
   display: 'B_x^2 + B_z^2'
-  unit: 'm_\text{e}^2 \omega_\text{pe}^2 / e^2'
   pipeline:
     - --copy h2x=hx_fc
     - --pow 2
@@ -56,7 +55,6 @@ hxz2_cc:
 
 h2_cc:
   display: 'B^2'
-  unit: 'm_\text{e}^2 \omega_\text{pe}^2 / e^2'
   pipeline:
     - --copy h2y=hy_fc
     - --pow 2
@@ -71,7 +69,6 @@ h_cc:
 
 hxzhat2_xyz:
   display: '|\hat{B}_x|^2 + |\hat{B}_z|^2'
-  unit: 'm_\text{e}^2 \omega_\text{pe}^2 d_\text{e}^6 / e^2'
   pipeline:
     - --copy bx=hx_fc
     - --fourier dropnyquist x=rad y=rad z=rad
@@ -83,7 +80,6 @@ hxzhat2_xyz:
 
 hxzhat2_yz:
   display: '|\hat{B}_x|^2 + |\hat{B}_z|^2'
-  unit: 'm_\text{e}^2 \omega_\text{pe}^2 d_\text{e}^4 / e^2'
   pipeline:
     - --copy bx=hx_fc
     - --fourier dropnyquist y=rad z=rad
@@ -95,7 +91,6 @@ hxzhat2_yz:
 
 hhat2_xyz:
   display: '|\hat{B}|^2'
-  unit: 'm_\text{e}^2 \omega_\text{pe}^2 d_\text{e}^6 / e^2'
   pipeline:
     - --copy by=hy_fc
     - --fourier dropnyquist x=rad y=rad z=rad
@@ -104,7 +99,6 @@ hhat2_xyz:
 
 hhat2_yz:
   display: '|\hat{B}|^2'
-  unit: 'm_\text{e}^2 \omega_\text{pe}^2 d_\text{e}^4 / e^2'
   pipeline:
     - --copy by=hy_fc
     - --fourier dropnyquist y=rad z=rad
