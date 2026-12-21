@@ -83,7 +83,7 @@ def _check_latex(where: str, name: str, value: object) -> str:
     return value
 
 
-def _parse_entry(path: Path, prefix: str | None, key: object, raw: object, parse_pipeline: Callable[[list[str], tuple[Unit, str] | None], Pipeline]) -> RegistryEntry:
+def _parse_entry(path: Path, prefix: str | None, key: object, raw: object, parse_pipeline: Callable[[list[str], str | None], Pipeline]) -> RegistryEntry:
     if not isinstance(key, str):
         raise RegistryError(f"{path.name}: key {key!r} must be a string; quote it (YAML reads e.g. on/off/yes/no as booleans)")
     where = f"{path.name}: {key}"
@@ -114,7 +114,7 @@ def _parse_entry(path: Path, prefix: str | None, key: object, raw: object, parse
         if prefix is None:
             raise RegistryError(f"{where}: entries in {SHARED_FILE_STEM}.yml cannot have a pipeline")
         try:
-            pipeline = parse_pipeline(raw_pipeline, (unit, unit_text) if "unit" in raw else None)
+            pipeline = parse_pipeline(raw_pipeline, unit_text if "unit" in raw else None)
         except ValueError as e:
             raise RegistryError(f"{where}: {e}") from e
 
@@ -132,9 +132,9 @@ class Registry:
         from lib.data.pipeline import Pipeline
         from lib.parsing.parse import parse_steps
 
-        def parse_pipeline(steps: list[str], unit: tuple[Unit, str] | None) -> Pipeline:
+        def parse_pipeline(steps: list[str], unit: str | None) -> Pipeline:
             # a given unit is a final --unit step, overriding the pipeline's; the adaptor itself, since shlex would split a unit with spaces
-            unit_steps = [] if unit is None else [SetUnit(None, *unit)]
+            unit_steps = [] if unit is None else [SetUnit(None, unit)]
             return Pipeline((*parse_steps(steps), *unit_steps))
 
         entries: dict[tuple[str | None, str], RegistryEntry] = {}
