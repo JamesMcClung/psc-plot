@@ -6,7 +6,7 @@ from lib.parsing import parse_util
 from lib.parsing.args_registry import arg_parser
 
 
-class Unit(Adaptor):
+class SetUnit(Adaptor):
     def __init__(self, key: VarKey | None, latex: Latex):
         self.key = key
         self.latex = latex
@@ -41,5 +41,5 @@ _UNIT_FORMAT = "[var_key=]unit_latex"
 def parse_unit(arg: str) -> Unit:
     if "=" in arg:
         key_arg, latex_arg = parse_util.parse_assignment(arg, _UNIT_FORMAT)
-        return Unit(parse_util.parse_identifier(key_arg, "var_key"), Latex(latex_arg))
-    return Unit(None, Latex(arg))
+        return SetUnit(parse_util.parse_identifier(key_arg, "var_key"), Latex(latex_arg))
+    return SetUnit(None, Latex(arg))

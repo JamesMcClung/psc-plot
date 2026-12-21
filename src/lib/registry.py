@@ -123,13 +123,13 @@ class Registry:
     @classmethod
     def load(cls, files: list[Path]) -> Registry:
         # Deferred: the parser imports every adaptor, and several adaptors reach the registry via config.
-        from lib.data.adaptors.unit import Unit
+        from lib.data.adaptors.unit import SetUnit
         from lib.data.pipeline import Pipeline
         from lib.parsing.parse import parse_steps
 
         def parse_pipeline(steps: list[str], unit: Latex | None) -> Pipeline:
             # a given unit is a final --unit step, overriding the pipeline's; the adaptor itself, since shlex would split a unit with spaces
-            unit_steps = [] if unit is None else [Unit(None, unit)]
+            unit_steps = [] if unit is None else [SetUnit(None, unit)]
             return Pipeline((*parse_steps(steps), *unit_steps))
 
         entries: dict[tuple[str | None, str], RegistryEntry] = {}
