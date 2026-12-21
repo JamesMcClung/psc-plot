@@ -1,58 +1,66 @@
 import pytest
 
-from lib.latex import Latex
-from lib.unit import power_unit
+from lib.unit import DIMENSIONLESS, UNKNOWN, Unit, UnitParseError, exponent_latex, to_exponent
 
-B = "m_\\text{e}\\omega_\\text{pe}/e"
 D = "d_\\text{e}"
+W = "\\omega_\\text{pe}"
+E = f"m_\\text{{e}} c {W} / e"
 
 
-@pytest.mark.parametrize(
-    "unit, exponent, expected",
-    [
-        ("c", 2, "c^{2}"),
-        (D, 2, f"{D}^{{2}}"),
-        ("\\text{rad}", 2, "\\text{rad}^{2}"),
-        ("c", 0.5, "c^{0.5}"),
-        ("m_\\text{e}c", 2, "(m_\\text{e}c)^{2}"),
-        (B, 2, f"({B})^{{2}}"),
-    ],
-)
-def test_raises_unit(unit, exponent, expected):
-    assert power_unit(Latex(unit), exponent).latex == expected
+def test_parse_and_render_round_trip_spaced_latex():
+    assert Unit.parse(E).to_latex().latex == f"m_\\text{{e}}\\,c\\,{W}/e"
 
 
-def test_exponent_one_keeps_unit():
-    assert power_unit(Latex(B), 1).latex == B
+def test_exponent_forms():
+    assert Unit.parse("c^2") == Unit.parse("c c") == Unit.parse("c^{2}")
+    assert Unit.parse(f"{W}^{{-1}}").to_latex().latex == f"{W}^{{-1}}"
+    assert Unit.parse("n_0^{1/3}").to_latex().latex == "n_0^{1/3}"
+    assert Unit.parse("x^{-2/3} y^{-1}").to_latex().latex == "x^{-2/3}\\,y^{-1}"
+    assert Unit.parse("B^{0.5}") == Unit.parse("B^{1/2}")
 
 
-def test_exponent_zero_leaves_no_unit():
-    assert power_unit(Latex(B), 0).latex == ""
+def test_one_is_dimensionless_and_empty_is_unknown():
+    assert Unit.parse("1") == DIMENSIONLESS and Unit.parse("1").is_known and Unit.parse("1").is_dimensionless
+    assert Unit.parse("") == UNKNOWN == Unit.parse("  ") and not UNKNOWN.is_known and not UNKNOWN.is_dimensionless
+    assert Unit.parse(f"1 / {D}") == DIMENSIONLESS / Unit.parse(D)
+    assert DIMENSIONLESS.to_latex().latex == UNKNOWN.to_latex().latex == ""
+    assert UNKNOWN != DIMENSIONLESS
 
 
-def test_unitless_stays_unitless():
-    assert power_unit(Latex(""), 2).latex == ""
+@pytest.mark.parametrize("text", ["c^{2}x", "a / b / c", "^2", "c^{1.5/2}", "c^{x}", "/", "c^"])
+def test_malformed_raises(text):
+    with pytest.raises(UnitParseError):
+        Unit.parse(text)
 
 
-@pytest.mark.parametrize(
-    "unit, exponent, expected",
-    [
-        ("c^{2}", 3, "c^{6}"),
-        ("\\omega_\\text{pe}^{-1}", 2, "\\omega_\\text{pe}^{-2}"),
-        ("c^{2}", 0.5, "c"),
-        (f"({B})^2", 0.5, B),
-        (f"({B})^{{2}}", 0.5, B),
-    ],
-)
-def test_multiplies_existing_power(unit, exponent, expected):
-    assert power_unit(Latex(unit), exponent).latex == expected
+def test_algebra_cancels_and_drops_zero_exponents():
+    e = Unit.parse(E)
+    assert e / Unit.parse("c") == Unit.parse(f"m_\\text{{e}} {W} / e")
+    assert (e**2).to_latex().latex == f"m_\\text{{e}}^{{2}}\\,c^{{2}}\\,{W}^{{2}}/e^{{2}}"
+    assert e**0 == DIMENSIONLESS
+    assert (Unit.parse("c") ** to_exponent("1/3")) ** 3 == Unit.parse("c")
+    assert Unit.parse("c") ** 0.5 == Unit.parse("c^{1/2}")
 
 
-def test_raises_each_factor_of_a_product():
-    assert power_unit(Latex(f"({B})\\,{D}^{{2}}"), 2).latex == f"({B})^{{2}}\\,{D}^{{4}}"
+def test_unknown_absorbs():
+    c = Unit.parse("c")
+    assert UNKNOWN * c == UNKNOWN == c / UNKNOWN == UNKNOWN**2 == UNKNOWN**0
 
 
-def test_spaced_unit_with_top_level_slash_is_raised_whole():
-    # E's unit: the \, is just spacing; the slash divides the whole product
-    e = "m_\\text{e}c\\,\\omega_\\text{pe}/e"
-    assert power_unit(Latex(e), 2).latex == f"({e})^{{2}}"
+def test_equality_ignores_order_but_rendering_keeps_it():
+    a, b = Unit.parse("m c"), Unit.parse("c m")
+    assert a == b and hash(a) == hash(b)
+    assert a.to_latex().latex == "m\\,c" and b.to_latex().latex == "c\\,m"
+
+
+def test_product_order_is_first_appearance():
+    assert (Unit.parse("a / b") * Unit.parse("c b^2")).to_latex().latex == "a\\,b\\,c"
+
+
+def test_str():
+    assert (str(Unit.parse("a / b")), str(DIMENSIONLESS), str(UNKNOWN)) == ("a/b", "1", "unknown")
+
+
+@pytest.mark.parametrize("value, expected", [(2, "2"), (-1, "-1"), ("1/3", "1/3"), (0.5, "1/2"), ("-2/3", "-2/3")])
+def test_exponent_latex(value, expected):
+    assert exponent_latex(to_exponent(value)) == expected
