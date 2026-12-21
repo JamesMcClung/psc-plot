@@ -2,20 +2,21 @@ import pytest
 
 from lib.latex import Latex
 from lib.scale import LogScale
+from lib.unit import DIMENSIONLESS, UNKNOWN, Unit
 from lib.var_info import VarInfo
 
-Y = VarInfo(Latex("y"), Latex("d_\\text{e}"), "linear")
-T = VarInfo(Latex("t"), Latex("\\omega_\\text{pe}^{-1}"), "linear")
+Y = VarInfo(Latex("y"), Unit.parse("d_\\text{e}"), "linear")
+T = VarInfo(Latex("t"), Unit.parse("\\omega_\\text{pe}^{-1}"), "linear")
 
 
 @pytest.mark.parametrize("angle", ["rad", "rev"])
 def test_to_fourier_divides_unit_by_angle(angle):
     k_y = Y.to_fourier(angle)
-    assert (k_y.key, k_y.display.latex, k_y.unit.latex) == ("k_y", "k_y", f"\\text{{{angle}}}/d_\\text{{e}}")
+    assert (k_y.key, k_y.display.latex, k_y.unit) == ("k_y", "k_y", Unit.parse(f"\\text{{{angle}}} / d_\\text{{e}}"))
 
 
 def test_to_fourier_of_inverse_unit_multiplies_by_angle():
-    assert T.to_fourier("rad").unit.latex == "\\text{rad}\\,\\omega_\\text{pe}"
+    assert T.to_fourier("rad").unit.to_latex().latex == "\\text{rad}\\,\\omega_\\text{pe}"
 
 
 def test_to_fourier_records_angle():
@@ -23,7 +24,7 @@ def test_to_fourier_records_angle():
 
 
 def test_from_fourier_restores_original_exactly():
-    y = VarInfo(Latex("y"), Latex("d_\\text{e}"), "linear", scale=LogScale())
+    y = VarInfo(Latex("y"), Unit.parse("d_\\text{e}"), "linear", scale=LogScale())
     assert y.to_fourier("rad").from_fourier() == y
 
 
@@ -41,12 +42,16 @@ def test_assign_keeps_fourier_origin():
     assert k_y.from_fourier() == Y
 
 
-def test_to_fourier_of_unitless_dim_is_just_the_angle():
-    assert VarInfo(Latex("i"), Latex("")).to_fourier("rev").unit.latex == "\\text{rev}"
+def test_to_fourier_of_dimensionless_dim_is_just_the_angle():
+    assert VarInfo(Latex("i"), DIMENSIONLESS).to_fourier("rev").unit == Unit.parse("\\text{rev}")
+
+
+def test_to_fourier_of_unknown_dim_is_unknown():
+    assert VarInfo(Latex("i"), UNKNOWN).to_fourier("rev").unit == UNKNOWN
 
 
 def test_assign_empty_replaces():
-    info = VarInfo(Latex("B"), Latex("U"))
+    info = VarInfo(Latex("B"), Unit.parse("U"))
     blank = info.assign(display="", unit="")
-    assert blank.display == Latex("") and blank.unit == Latex("")
+    assert blank.display == Latex("") and blank.unit == UNKNOWN
     assert info.assign() == info

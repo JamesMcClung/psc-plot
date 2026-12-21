@@ -9,7 +9,7 @@ from lib.data.data_with_attrs import Metadata
 from lib.latex import Latex, float_to_latex_str
 from lib.parsing import parse_util
 from lib.parsing.args_registry import arg_parser
-from lib.unit import power_unit
+from lib.unit import Unit
 
 
 class MathOp(BareAdaptor):
@@ -19,7 +19,7 @@ class MathOp(BareAdaptor):
         name_abbrev: str,
         symbol: str,
         func: Callable[[xr.DataArray, float], xr.DataArray],
-        unit_func: Callable[[Latex, float], Latex],
+        unit_func: Callable[[Unit, float], Unit],
     ):
         self.rhs = rhs
         self.name_abbrev = name_abbrev
@@ -39,17 +39,17 @@ class MathOp(BareAdaptor):
     def get_modified_display_latex(self, metadata: Metadata) -> Latex:
         return Latex(f"({metadata.active_var_info.display}){self.symbol}{{{float_to_latex_str(self.rhs)}}}")
 
-    def get_modified_unit_latex(self, metadata: Metadata) -> Latex:
+    def get_modified_unit(self, metadata: Metadata) -> Unit:
         return self.unit_func(metadata.active_var_info.unit, self.rhs)
 
 
-def _same_unit(unit: Latex, rhs: float) -> Latex:
+def _same_unit(unit: Unit, rhs: float) -> Unit:
     # the other ops' operand is a bare number, so it's dimensionless
     return unit
 
 
 op_params = [
-    ("pow", "exponent", "raise to the given power", "^", lambda da, rhs: da**rhs, power_unit),
+    ("pow", "exponent", "raise to the given power", "^", lambda da, rhs: da**rhs, lambda unit, rhs: unit**rhs),
     ("div", "divisor", "divide by the given value", "/", lambda da, rhs: da / rhs, _same_unit),
     ("mul", "multiplier", "multiply by the given value", "*", lambda da, rhs: da * rhs, _same_unit),
     ("add", "summand", "add the given value", "+", lambda da, rhs: da + rhs, _same_unit),

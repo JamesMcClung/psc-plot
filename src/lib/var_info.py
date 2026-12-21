@@ -7,8 +7,9 @@ from lib.data.types import VarKey
 from lib.scale import LinearScale, Scale
 
 from .latex import Latex
+from .unit import Unit
 
-RADIAN = Latex("\\text{rad}")
+RADIAN = Unit.parse("\\text{rad}")
 
 FOURIER_KEY_PREFIX = "k_"
 
@@ -17,23 +18,13 @@ type FourierAngle = Literal["rev", "rad"]
 FOURIER_ANGLES: tuple[FourierAngle, ...] = ("rev", "rad")
 
 
-def _fourier_unit(unit: Latex, angle: FourierAngle) -> Latex:
-    angle_unit = f"\\text{{{angle}}}"
-    inverse_suffix = "^{-1}"
-    if not unit:
-        return Latex(angle_unit)
-    if unit.ends_with(inverse_suffix):
-        return unit.remove_suffix(inverse_suffix).prepend(f"{angle_unit}\\,")
-    return unit.prepend(f"{angle_unit}/")
-
-
 type Geometry = Literal["linear", "polar:r", "polar:theta", "spherical:r", "spherical:theta", "spherical:phi"]
 
 
 @dataclass(frozen=True)
 class VarInfo:
     display: Latex
-    unit: Latex
+    unit: Unit
     geometry: Geometry | None = None
     _: KW_ONLY
     key: VarKey = None
@@ -48,12 +39,12 @@ class VarInfo:
         self,
         *,
         display: str | Latex | None = None,
-        unit: str | Latex | None = None,
+        unit: str | Unit | None = None,
     ) -> VarInfo:
         if isinstance(display, str):
             display = Latex(display)
         if isinstance(unit, str):
-            unit = Latex(unit)
+            unit = Unit.parse(unit)
         return replace(self, display=self.display if display is None else display, unit=self.unit if unit is None else unit)
 
     def to_fourier(self, angle: FourierAngle) -> VarInfo:
@@ -61,7 +52,7 @@ class VarInfo:
         # TODO make t <-> omega
         return VarInfo(
             self.display.prepend(FOURIER_KEY_PREFIX),
-            _fourier_unit(self.unit, angle),
+            Unit.parse(f"\\text{{{angle}}}") / self.unit,
             self.geometry,
             fourier_origin=FourierOrigin(angle, self),
         )

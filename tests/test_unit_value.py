@@ -13,9 +13,9 @@ def test_parse_and_render_round_trip_spaced_latex():
 
 def test_exponent_forms():
     assert Unit.parse("c^2") == Unit.parse("c c") == Unit.parse("c^{2}")
-    assert Unit.parse(f"{W}^{{-1}}").to_latex().latex == f"1/{W}"
+    assert Unit.parse(f"{W}^{{-1}}").to_latex().latex == f"{W}^{{-1}}"
     assert Unit.parse("n_0^{1/3}").to_latex().latex == "n_0^{1/3}"
-    assert Unit.parse("x^{-2/3}").to_latex().latex == "1/x^{2/3}"
+    assert Unit.parse("x^{-2/3} y^{-1}").to_latex().latex == "x^{-2/3}\\,y^{-1}"
     assert Unit.parse("B^{0.5}") == Unit.parse("B^{1/2}")
 
 

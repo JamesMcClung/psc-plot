@@ -31,8 +31,8 @@ class Field1dRenderer(Renderer[Field, SpatialDimsXY, LineInfo]):
                 y_dim: frame_data.metadata.var_infos[y_dim].display,
             },
             dim_units={
-                x_dim: frame_data.metadata.var_infos[x_dim].unit,
-                y_dim: frame_data.metadata.var_infos[y_dim].unit,
+                x_dim: frame_data.metadata.var_infos[x_dim].unit.to_latex(),
+                y_dim: frame_data.metadata.var_infos[y_dim].unit.to_latex(),
             },
             axes_index=self.plot_target.axes_loc,
         )
@@ -41,7 +41,7 @@ class Field1dRenderer(Renderer[Field, SpatialDimsXY, LineInfo]):
             if coord.shape == ():
                 plot_info.scalar_coord_values[dim] = coord
                 plot_info.dim_displays[dim] = frame_data.metadata.var_infos[dim].display
-                plot_info.dim_units[dim] = frame_data.metadata.var_infos[dim].unit
+                plot_info.dim_units[dim] = frame_data.metadata.var_infos[dim].unit.to_latex()
 
         return plot_info
 

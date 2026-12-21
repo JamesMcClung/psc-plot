@@ -15,13 +15,14 @@ from lib.data.loader import load
 from lib.latex import Latex
 from lib.parsing.parse import StepParseError, parse_steps
 from lib.scale import LogScale
+from lib.unit import Unit
 from lib.var_info import VarInfo
 
 # --- fields ---
 
 
 def _info(key: str, unit: str = "", **kwargs) -> VarInfo:
-    return VarInfo(Latex(key), Latex(unit), key=key, **kwargs)
+    return VarInfo(Latex(key), Unit.parse(unit), key=key, **kwargs)
 
 
 def _field(da: xr.DataArray, **extra: xr.DataArray) -> Field:
@@ -60,7 +61,7 @@ def test_field_fit_output_metadata():
     assert data.active_key == "fit"
     info = data.active_info
     assert info.key == "fit" and not info.display
-    assert info.unit == Latex("U") and info.scale == LogScale()
+    assert info.unit == Unit.parse("U") and info.scale == LogScale()
     assert data["fit"].coords["a"].shape == ()
     assert "a" in data.metadata.var_infos
     np.testing.assert_allclose(data["fit"], 2 * y)
@@ -174,7 +175,7 @@ def test_list_fit_output_metadata():
     data = _fit(_u_t_list(), ["a", "t"], "fit=a*u")
     info = data.active_info
     assert data.active_key == "fit" and info.key == "fit" and not info.display
-    assert info.unit == Latex("U") and info.scale == LogScale()
+    assert info.unit == Unit.parse("U") and info.scale == LogScale()
     assert {"a", "u", "t"} <= data.metadata.var_infos.keys()
 
 

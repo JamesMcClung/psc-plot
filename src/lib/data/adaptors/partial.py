@@ -5,7 +5,7 @@ from lib.data.adaptors.diff import BOUNDARY_KEYS, DIFF_FORMAT, DiffBase, _Diff1d
 from lib.data.data_with_attrs import Metadata
 from lib.latex import Latex
 from lib.parsing.args_registry import arg_parser
-from lib.unit import multiply_units
+from lib.unit import Unit
 
 
 def _spacing(diff_1d: _Diff1d, coord: xr.DataArray) -> xr.DataArray:
@@ -27,8 +27,11 @@ class Partial(DiffBase):
     def apply_1d(self, diff_1d: _Diff1d, da: xr.DataArray) -> xr.DataArray:
         return diff_1d.apply_field_bare(da) / _spacing(diff_1d, da.coords[diff_1d.dim_key])
 
-    def get_modified_unit_latex(self, metadata: Metadata) -> Latex:
-        return multiply_units(metadata.active_var_info.unit, [(metadata.var_infos[diff_1d.dim_key].unit, -1) for diff_1d in self.diffs_1d])
+    def get_modified_unit(self, metadata: Metadata) -> Unit:
+        unit = metadata.active_var_info.unit
+        for diff_1d in self.diffs_1d:
+            unit /= metadata.var_infos[diff_1d.dim_key].unit
+        return unit
 
 
 @arg_parser(

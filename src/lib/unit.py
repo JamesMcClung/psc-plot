@@ -208,8 +208,11 @@ class Unit:
         if not self._factors:
             return Latex("")
         numerator = [_factor_latex(atom, exponent) for atom, exponent in self._factors if exponent > 0]
+        if not numerator:
+            # `1/\omega` beside a coord value reads as part of the number
+            return Latex("\\,".join(_factor_latex(atom, exponent) for atom, exponent in self._factors))
         denominator = [_factor_latex(atom, -exponent) for atom, exponent in self._factors if exponent < 0]
-        latex = "\\,".join(numerator) or "1"
+        latex = "\\,".join(numerator)
         if denominator:
             latex += "/" + "\\,".join(denominator)
         return Latex(latex)

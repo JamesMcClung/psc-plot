@@ -91,7 +91,7 @@ _HX = "hx_fc: {display: 'B_x', unit: 'B'}\n"
 
 def _derived_unit(tmp_path, entry: str) -> str:
     config = write_registry(tmp_path, {"pfd": _HX + entry})
-    return ensure_derived(load(config, "pfd"), "a", config).metadata.var_infos["a"].unit.latex
+    return str(ensure_derived(load(config, "pfd"), "a", config).metadata.var_infos["a"].unit)
 
 
 def test_entry_without_unit_takes_pipeline_unit(tmp_path):
@@ -102,5 +102,5 @@ def test_entry_unit_overrides_pipeline_unit(tmp_path):
     assert _derived_unit(tmp_path, "a:\n  display: 'a'\n  unit: 'G'\n  pipeline: ['--copy a=hx_fc', '--pow 2']\n") == "G"
 
 
-def test_entry_with_empty_unit_has_no_unit(tmp_path):
-    assert _derived_unit(tmp_path, "a:\n  display: 'a'\n  unit: ''\n  pipeline: ['--copy a=hx_fc', '--pow 2']\n") == ""
+def test_entry_with_empty_unit_has_unknown_unit(tmp_path):
+    assert _derived_unit(tmp_path, "a:\n  display: 'a'\n  unit: ''\n  pipeline: ['--copy a=hx_fc', '--pow 2']\n") == "unknown"
