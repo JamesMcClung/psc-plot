@@ -1,7 +1,7 @@
-d_rho: {display: '\Delta\rho', unit: 'en_0'}
-dt_divj: {display: '\Delta t\,\nabla\cdot\vec j', unit: 'en_0'}
+d_rho: {display: '\Delta\rho', unit: 'e n_0'}
+dt_divj: {display: '\Delta t\,\nabla\cdot\vec j', unit: 'e n_0'}
 error:
   display: '\Delta\rho + \Delta t\,\nabla\cdot\vec j'
-  unit: 'en_0'
+  unit: 'e n_0'
   pipeline:
     - --derive error=d_rho+dt_divj
