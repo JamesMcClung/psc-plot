@@ -61,7 +61,13 @@ class Unit:
             match = _TOKEN.fullmatch(token)
             if not match:
                 raise UnitParseError(f"can't parse {token!r} in unit {text!r}; expected an atom with an optional ^d or ^{{n}}")
-            exponent = Fraction(match["digit"] or match["braced"] or 1)
+            if not _braces_balanced(match["atom"]):
+                # e.g. `\text{km s}`, split at its space: reordering the halves would break the LaTeX
+                raise UnitParseError(f"unbalanced braces in {token!r} in unit {text!r}; atoms can't contain spaces")
+            try:
+                exponent = Fraction(match["digit"] or match["braced"] or 1)
+            except ZeroDivisionError:
+                raise UnitParseError(f"zero denominator in {token!r} in unit {text!r}")
             factors.append((match["atom"], sign * exponent))
         if sign == -1 and tokens[-1] == "/":
             raise UnitParseError(f"nothing follows '/' in unit {text!r}")
@@ -122,6 +128,15 @@ class Unit:
 
     def __repr__(self) -> str:
         return f"Unit({str(self)!r})"
+
+
+def _braces_balanced(latex: str) -> bool:
+    depth = 0
+    for char in latex:
+        depth += (char == "{") - (char == "}")
+        if depth < 0:
+            return False
+    return depth == 0
 
 
 def _factor_latex(atom: str, exponent: Fraction) -> str:

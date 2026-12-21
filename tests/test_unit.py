@@ -27,7 +27,7 @@ def test_one_is_dimensionless_and_empty_is_unknown():
     assert UNKNOWN != DIMENSIONLESS
 
 
-@pytest.mark.parametrize("text", ["c^{2}x", "a / b / c", "^2", "c^{1.5/2}", "c^{x}", "/", "c^"])
+@pytest.mark.parametrize("text", ["c^{2}x", "a / b / c", "^2", "c^{1.5/2}", "c^{x}", "/", "c^", "x^{1/0}", "\\text{km s}", "a}{b"])
 def test_malformed_raises(text):
     with pytest.raises(UnitParseError):
         Unit.parse(text)
