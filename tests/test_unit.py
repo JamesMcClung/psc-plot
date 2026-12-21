@@ -1,6 +1,8 @@
+from fractions import Fraction
+
 import pytest
 
-from lib.unit import DIMENSIONLESS, UNKNOWN, Unit, UnitParseError, exponent_latex, to_exponent
+from lib.unit import DIMENSIONLESS, UNKNOWN, Unit, UnitParseError
 
 D = "d_\\text{e}"
 W = "\\omega_\\text{pe}"
@@ -38,7 +40,7 @@ def test_algebra_cancels_and_drops_zero_exponents():
     assert e / Unit.parse("c") == Unit.parse(f"m_\\text{{e}} {W} / e")
     assert (e**2).to_latex().latex == f"m_\\text{{e}}^{{2}}\\,c^{{2}}\\,{W}^{{2}}/e^{{2}}"
     assert e**0 == DIMENSIONLESS
-    assert (Unit.parse("c") ** to_exponent("1/3")) ** 3 == Unit.parse("c")
+    assert (Unit.parse("c") ** Fraction(1, 3)) ** 3 == Unit.parse("c")
     assert Unit.parse("c") ** 0.5 == Unit.parse("c^{1/2}")
 
 
@@ -59,8 +61,3 @@ def test_product_order_is_first_appearance():
 
 def test_str():
     assert (str(Unit.parse("a / b")), str(DIMENSIONLESS), str(UNKNOWN)) == ("a/b", "1", "unknown")
-
-
-@pytest.mark.parametrize("value, expected", [(2, "2"), (-1, "-1"), ("1/3", "1/3"), (0.5, "1/2"), ("-2/3", "-2/3")])
-def test_exponent_latex(value, expected):
-    assert exponent_latex(to_exponent(value)) == expected

@@ -13,17 +13,6 @@ class UnitParseError(ValueError):
     pass
 
 
-def to_exponent(x: int | float | Fraction | str) -> Fraction:
-    """`x` as an exact exponent; a float converts via its decimal string, so `0.5` is `1/2`."""
-    if isinstance(x, float):
-        return Fraction(str(x))
-    return Fraction(x)
-
-
-def exponent_latex(exponent: Fraction) -> str:
-    return str(exponent)
-
-
 # an atom, then optionally `^d` or `^{n}`, with `n` an integer, decimal or fraction
 _TOKEN = re.compile(r"(?P<atom>[^^]+)(?:\^(?:(?P<digit>\d)|\{(?P<braced>-?\d+(?:\.\d+)?|-?\d+/\d+)\}))?")
 
@@ -69,7 +58,7 @@ class Unit:
             except ZeroDivisionError:
                 raise UnitParseError(f"zero denominator in {token!r} in unit {text!r}")
             factors.append((match["atom"], sign * exponent))
-        if sign == -1 and tokens[-1] == "/":
+        if tokens[-1] == "/":
             raise UnitParseError(f"nothing follows '/' in unit {text!r}")
         return cls(factors)
 
@@ -94,7 +83,8 @@ class Unit:
     def __pow__(self, exponent: int | float | Fraction) -> Unit:
         if self._factors is None:
             return UNKNOWN
-        exponent = to_exponent(exponent)
+        # a float converts via its decimal string, so `0.5` is `1/2`
+        exponent = Fraction(str(exponent)) if isinstance(exponent, float) else Fraction(exponent)
         return Unit((atom, power * exponent) for atom, power in self._factors)
 
     def __eq__(self, other: object) -> bool:
@@ -140,7 +130,7 @@ def _braces_balanced(latex: str) -> bool:
 
 
 def _factor_latex(atom: str, exponent: Fraction) -> str:
-    return atom if exponent == 1 else f"{atom}^{{{exponent_latex(exponent)}}}"
+    return atom if exponent == 1 else f"{atom}^{{{exponent}}}"
 
 
 UNKNOWN = Unit(None)

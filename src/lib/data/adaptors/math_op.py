@@ -10,7 +10,7 @@ from lib.data.data_with_attrs import Metadata
 from lib.latex import Latex, float_to_latex_str
 from lib.parsing import parse_util
 from lib.parsing.args_registry import arg_parser
-from lib.unit import Unit, exponent_latex
+from lib.unit import Unit
 
 
 class MathOp(BareAdaptor):
@@ -40,7 +40,7 @@ class MathOp(BareAdaptor):
         return [f"{self.name_abbrev}_{self.rhs_text}"]
 
     def get_modified_display_latex(self, metadata: Metadata) -> Latex:
-        rhs_latex = exponent_latex(self.rhs) if isinstance(self.rhs, Fraction) else float_to_latex_str(self.rhs)
+        rhs_latex = str(self.rhs) if isinstance(self.rhs, Fraction) else float_to_latex_str(self.rhs)
         return Latex(f"({metadata.active_var_info.display}){self.symbol}{{{rhs_latex}}}")
 
     def get_modified_unit(self, metadata: Metadata) -> Unit:
