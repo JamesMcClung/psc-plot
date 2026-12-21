@@ -35,9 +35,6 @@ class Latex:
     def __post_init__(self):
         object.__setattr__(self, "plain", strip_latex(self.latex))
 
-    def replace(self, old_latex: str, new_latex: str) -> Latex:
-        return Latex(self.latex.replace(old_latex, new_latex))
-
     def prepend(self, latex: str) -> Latex:
         return Latex(latex + self.latex)
 
