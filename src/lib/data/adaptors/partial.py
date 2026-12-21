@@ -3,7 +3,6 @@ import xarray as xr
 
 from lib.data.adaptors.diff import BOUNDARY_KEYS, DIFF_FORMAT, DiffBase, _Diff1d, parse_diffs_1d
 from lib.data.data_with_attrs import Metadata
-from lib.latex import Latex
 from lib.parsing.args_registry import arg_parser
 from lib.unit import Unit
 
