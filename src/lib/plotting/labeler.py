@@ -10,7 +10,7 @@ from lib.plotting.plot_info import PlotInfo, PlotInfo2D, PlotInfoColor, PlotInfo
 from lib.unit import DIMENSIONLESS, UNKNOWN, Unit
 
 
-def _labeled_unit(unit: Unit) -> Unit:
+def labeled_unit(unit: Unit) -> Unit:
     # both render as nothing, so they can share a label
     return DIMENSIONLESS if unit == UNKNOWN else unit
 
@@ -222,7 +222,7 @@ class UnitLabeler(Labeler):
         if self.require_display_match and len(displays) > 1:
             raise ValueError(f"{self.axis_name} displays must all be the same, but found {displays}")
 
-        units = [_labeled_unit(info.dim_units[key]) for info, key in zip(self.sources, keys)]
+        units = [labeled_unit(info.dim_units[key]) for info, key in zip(self.sources, keys)]
         if len(set(units)) > 1:
             raise ValueError(f"{self.axis_name} units must all be the same, but found {set(units)}")
 

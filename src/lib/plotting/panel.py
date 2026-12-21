@@ -22,7 +22,7 @@ from lib.plotting.axis_id import AxId, AxIdPolar, AxIdXY
 from lib.plotting.bounds_setter import BoundsSetter
 from lib.plotting.corner_labels import CornerLabel
 from lib.plotting.data_setter import DataSetter
-from lib.plotting.labeler import ColorbarLabeler, Labeler, SubjectLabeler, UnitLabeler, YAxisLabeler
+from lib.plotting.labeler import ColorbarLabeler, Labeler, SubjectLabeler, UnitLabeler, YAxisLabeler, labeled_unit
 from lib.plotting.layout.colorbars import ColorbarAssignment, ColorKey
 from lib.plotting.plot_info import PlotInfo, PlotInfo2D, PlotInfoColor, PolarMeshInfo
 from lib.plotting.style import LEGEND_TEXT_SCALE, scaled_font_size
@@ -41,7 +41,7 @@ def color_key(info: PlotInfoColor) -> ColorKey:
     """What images must agree on to share a colorbar: their color dim's unit and scale. Not its display: each
     image's corner label says what the bar can't. Data colored by something other than its subject (e.g. particles
     colored by a quantity) has no corner label, so the display must agree too."""
-    key = (info.dim_units[info.color_dim], info.dim_scales[info.color_dim])
+    key = (labeled_unit(info.dim_units[info.color_dim]), info.dim_scales[info.color_dim])
     if info.subject_dim != info.color_dim:
         return (info.dim_displays[info.color_dim], *key)
     return key
