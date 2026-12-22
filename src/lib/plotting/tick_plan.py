@@ -149,10 +149,14 @@ def plan_ticks(spec: AxisSpec) -> TickPlan:
     boundaries: list[float] = []
     digits = max(significant_digits(m) for m in candidate.mantissas) + 1
     insets = _insets(spec)
+    major_positions = [f * spec.length for f in chosen.fractions]
     for value in (spec.lower, spec.upper):
+        position = axis_position(spec, value)
+        if any(abs(position - p) <= TICK_LABEL_MIN_GAP for p in major_positions):
+            continue  # a major already marks this end; its boundary would be a duplicate
         text, _ = boundary_text(value, digits, log_form=candidate.log_form, offset=candidate.offset, exponent=candidate.exponent)
         extent = _extent(spec, text)
-        box = (_tucked(axis_position(spec, value), extent, spec.length, insets), extent)
+        box = (_tucked(position, extent, spec.length, insets), extent)
         for row in (0, 1) if spec.horizontal else (0,):
             if all(_apart(box, other) for other in rows[row]):
                 rows[row].append(box)

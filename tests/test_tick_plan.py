@@ -59,16 +59,19 @@ def test_boundary_label_one_more_significant_digit():
     assert [l.text for l in plan.labels if l.kind == "boundary" and l.value == 0.27] == ["0.27"]
 
 
-def test_boundary_dropped_when_it_collides():
-    # length 400 picks 0.1 steps, so "0.3" sits at the edge where "0.30" would go. Vertical, so there's no second row to move it to.
-    plan = plan_ticks(spec(upper=0.300288, length=400, horizontal=False, measure=lambda t: (10.0, 6.0 * len(t))))
+def test_boundary_dropped_when_it_collides():  # length 400 picks 0.1 steps, so "0.3" sits at the edge where "0.30" would go
+    plan = plan_ticks(spec(upper=0.300288, length=400))
     assert 0.300288 not in plan.boundaries
     assert 0.300288 not in plan.minors
 
 
-def test_colliding_boundary_takes_second_row_on_horizontal_axes():
-    plan = plan_ticks(spec(upper=0.300288, length=400))
-    assert [(l.text, l.row) for l in plan.labels if l.kind == "boundary" and l.value == 0.300288] == [("0.30", 1)]
+def test_boundary_dropped_when_it_collides_on_vertical_axes():
+    assert 0.300288 not in plan_ticks(spec(upper=0.300288, length=400, horizontal=False, measure=lambda t: (10.0, 6.0 * len(t)))).boundaries
+
+
+def test_bound_at_a_major_gets_no_boundary():
+    plan = plan_ticks(spec())  # majors 0, 0.5, 1: both bounds are majors
+    assert plan.boundaries == () and all(l.kind == "major" for l in plan.labels)
 
 
 def test_boundary_moves_to_second_row_on_horizontal_axes():
