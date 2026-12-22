@@ -7,6 +7,7 @@ from conftest import CONFIG_2D
 
 from lib.data.adaptors.fourier import Fourier, parse_fourier
 from lib.data.loader import load
+from lib.unit import UNKNOWN, Unit
 
 
 def _pfd_hy():
@@ -129,57 +130,61 @@ def test_nodisplay_allows_inverse():
     assert Fourier({"k_y": "rad"}, no_display=True).apply(k_data).active_info.display.latex == "\\mathcal{F}_{y}[B_y]"
 
 
-B_UNIT = "m_\\text{e}\\omega_\\text{pe}/e"
+D_UNIT = Unit.parse("d_\\text{e}")
 
 
-def _unit(data) -> str:
-    return data.metadata.active_var_info.unit.latex
+def _unit(data) -> Unit:
+    return data.metadata.active_var_info.unit
+
+
+def _b_unit() -> Unit:
+    return _unit(_pfd_hy())
 
 
 def test_forward_multiplies_unit_by_dim_unit():
-    assert _unit(Fourier({"y": "rad"}).apply(_pfd_hy())) == f"({B_UNIT})\\,d_\\text{{e}}"
+    assert _unit(Fourier({"y": "rad"}).apply(_pfd_hy())) == _b_unit() * D_UNIT
 
 
 def test_forward_over_dims_with_one_unit_raises_it_to_their_count():
-    assert _unit(Fourier({"y": "rad", "z": "rad"}).apply(_pfd_hy())) == f"({B_UNIT})\\,d_\\text{{e}}^{{2}}"
+    assert _unit(Fourier({"y": "rad", "z": "rad"}).apply(_pfd_hy())) == _b_unit() * D_UNIT**2
 
 
 def test_successive_forwards_combine_powers():
-    assert _unit(Fourier({"z": "rad"}).apply(Fourier({"y": "rad"}).apply(_pfd_hy()))) == f"({B_UNIT})\\,d_\\text{{e}}^{{2}}"
+    assert _unit(Fourier({"z": "rad"}).apply(Fourier({"y": "rad"}).apply(_pfd_hy()))) == _b_unit() * D_UNIT**2
 
 
 def test_inverse_restores_unit():
     data = Fourier({"y": "rad", "z": "rad"}).apply(_pfd_hy())
-    assert _unit(Fourier({"k_y": "rad", "k_z": "rad"}).apply(data)) == B_UNIT
+    assert _unit(Fourier({"k_y": "rad", "k_z": "rad"}).apply(data)) == _b_unit()
 
 
 def test_partial_inverse_lowers_power():
     data = Fourier({"y": "rad", "z": "rad"}).apply(_pfd_hy())
-    assert _unit(Fourier({"k_z": "rad"}).apply(data)) == f"({B_UNIT})\\,d_\\text{{e}}"
+    assert _unit(Fourier({"k_z": "rad"}).apply(data)) == _b_unit() * D_UNIT
 
 
 def test_inverse_without_forward_divides():
     data = Fourier({"y": "rad"}).apply(_pfd_hy())
-    data = data.with_active(info=data.metadata.active_var_info.assign(unit=B_UNIT))
-    assert _unit(Fourier({"k_y": "rad"}).apply(data)) == f"({B_UNIT})\\,d_\\text{{e}}^{{-1}}"
+    data = data.with_active(info=data.metadata.active_var_info.assign(unit=_b_unit()))
+    assert _unit(Fourier({"k_y": "rad"}).apply(data)) == _b_unit() / D_UNIT
 
 
-def test_unitless_variable_gets_dim_unit():
+def test_dimensionless_variable_gets_dim_unit():
+    data = _pfd_hy()
+    data = data.with_active(info=data.metadata.active_var_info.assign(unit="1"))
+    assert _unit(Fourier({"y": "rad"}).apply(data)) == D_UNIT
+
+
+def test_unknown_variable_stays_unknown():
     data = _pfd_hy()
     data = data.with_active(info=data.metadata.active_var_info.assign(unit=""))
-    assert _unit(Fourier({"y": "rad"}).apply(data)) == "d_\\text{e}"
+    assert _unit(Fourier({"y": "rad"}).apply(data)) == UNKNOWN
 
 
-def test_compound_dim_unit_is_parenthesized_when_raised():
+def test_forward_over_inverse_unit_dims_combines_powers():
     data = _pfd_hy()
     infos = {**data.metadata.var_infos}
     for key in "yz":
         infos[key] = infos[key].assign(unit="\\omega_\\text{pe}^{-1}")
     data = data.assign(var_infos=infos)
-    assert _unit(Fourier({"y": "rad", "z": "rad"}).apply(data)) == f"({B_UNIT})\\,(\\omega_\\text{{pe}}^{{-1}})^{{2}}"
-
-
-def test_unit_without_slash_is_not_parenthesized():
-    data = _pfd_hy()
-    data = data.with_active(info=data.metadata.active_var_info.assign(unit="c"))
-    assert _unit(Fourier({"y": "rad"}).apply(data)) == "c\\,d_\\text{e}"
+    assert _unit(Fourier({"y": "rad", "z": "rad"}).apply(data)) == _b_unit() * Unit.parse("\\omega_\\text{pe}^{-2}")

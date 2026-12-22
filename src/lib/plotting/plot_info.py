@@ -8,6 +8,7 @@ from matplotlib.typing import LineStyleType
 from lib.data.types import VarKey
 from lib.latex import Latex, float_to_latex_str
 from lib.scale import Scale
+from lib.unit import UNKNOWN, Unit
 
 type Projection = Literal["rectilinear", "polar"]
 
@@ -27,7 +28,7 @@ class PlotInfo(ABC):
     dim_scales: dict[VarKey, Scale] = field(default_factory=dict)
     dim_bounds: dict[VarKey, tuple[float | None, float | None]] = field(default_factory=dict)
     dim_displays: dict[VarKey, Latex] = field(default_factory=dict)
-    dim_units: dict[VarKey, Latex] = field(default_factory=dict)
+    dim_units: dict[VarKey, Unit] = field(default_factory=dict)
     time_dim: VarKey | None = None
     scalar_coord_values: dict[VarKey, float] = field(default_factory=dict)
     frames_scalar_coord_values: list[dict[VarKey, float]] = field(default_factory=list)
@@ -47,7 +48,7 @@ class PlotInfo(ABC):
         """`dim`'s value, as in `values` (by default, the current frame's `scalar_coord_values`)."""
         display = self.dim_displays.get(dim, f"\\text{{{dim}}}")
         coord_val = _format_coord_value(float((self.scalar_coord_values if values is None else values)[dim]))
-        unit = self.dim_units.get(dim, "")
+        unit = self.dim_units.get(dim, UNKNOWN).to_latex()
         maybe_space = "\\ " if unit else ""
         return Latex(f"{display} = {coord_val}{maybe_space}{unit}")
 

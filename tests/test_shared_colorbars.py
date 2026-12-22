@@ -70,9 +70,23 @@ def test_stacked_components_share_one_bar():
     [(_, assignment)] = _colorbars(plot)
     assert set(assignment.keyed) == {(1, 1), (1, 2), (1, 3)}
     [texts] = [colorbar.texts for panel in plot.grid.panels.values() for colorbar in panel.colorbars]
-    assert texts.top.get_text() == "[$n_0m_\\text{e}c$]"
+    assert texts.top.get_text() == "[$n_0\\,m_\\text{e}\\,c$]"
     corners = _corner_texts(plot)
     assert [tuple(f"{{{axis}," in corners[loc] for axis in "xyz") for loc in [(1, 1), (1, 2), (1, 3)]] == [(True, False, False), (False, True, False), (False, False, True)]
+
+
+def test_images_with_reordered_units_share_a_colorbar():
+    args = ["pfd", "hx_fc", "--copy", "-i", "t=0", "--unit", "m c", "-v", "y", "z", "--copy", "hx_fc", "-i", "t=-1", "--unit", "c m", "-v", "y", "z", "loc=2,1"]
+    plot = compile_plot_pipeline(parse_args(args), PscPlotConfig.create_minimal(data_root=_DATA_DIR / "test-2d")).run_plot()
+    plot._initialize()
+    assert len(_colorbars(plot)) == 1
+
+
+def test_unknown_and_dimensionless_images_share_a_colorbar():
+    args = ["pfd", "hx_fc", "--copy", "-i", "t=0", "--unit", "1", "-v", "y", "z", "--copy", "hx_fc", "-i", "t=-1", "--unit", "", "-v", "y", "z", "loc=2,1"]
+    plot = compile_plot_pipeline(parse_args(args), PscPlotConfig.create_minimal(data_root=_DATA_DIR / "test-2d")).run_plot()
+    plot._initialize()
+    assert len(_colorbars(plot)) == 1
 
 
 def test_different_scales_dont_share():

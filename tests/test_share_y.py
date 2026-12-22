@@ -51,6 +51,20 @@ def test_three_lines_share_y():
     assert not right.yaxis.label.get_text()
 
 
+def test_units_in_different_order_share():
+    fig = make_plot(["pfd", "hx_fc", "--unit", "m c", "-v", "y", "loc=1,1", "-w", "hx_fc", "--unit", "c m", "-v", "y", "loc=2,1"])
+    left, right = _main_axes(fig)
+    _assert_shared(left, right)
+    assert left.yaxis.label.get_text().endswith("[$m\\,c$]")
+
+
+def test_unknown_and_dimensionless_share_a_label():
+    fig = make_plot(["pfd", "hx_fc", "--unit", "", "-v", "y", "loc=1,1", "-w", "hx_fc", "--unit", "1", "-v", "y", "loc=2,1"])
+    left, right = _main_axes(fig)
+    _assert_shared(left, right)
+    assert "[" not in left.yaxis.label.get_text()
+
+
 def test_different_units_dont_share():
     fig = make_plot("pfd hx_fc -i t=-1 -v y loc=1,1 -w pfd_moments::px_e -i t=-1 -v y loc=2,1".split())
     left, right = _main_axes(fig)

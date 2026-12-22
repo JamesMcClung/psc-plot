@@ -1,15 +1,20 @@
 """The expression grammar shared by `--derive` and `--fit`, and evaluators for it.
 
 An evaluator is a lark `Transformer` that turns a parsed expression into a value.
-`ExpressionEvaluator` does the arithmetic; subclasses decide what a name means."""
+`ExpressionEvaluator` does the arithmetic; subclasses decide what a name means. `UnitEvaluator` evaluates the
+expression's unit instead."""
 
 from collections.abc import Callable, Mapping
+from dataclasses import dataclass
+from fractions import Fraction
 from typing import Any
 
 import numpy as np
 from lark import Lark, Tree
 from lark.exceptions import VisitError
 from lark.visitors import Transformer
+
+from lib.unit import DIMENSIONLESS, UNKNOWN, Unit
 
 _GRAMMAR = r"""
 ?start : assignment
@@ -150,3 +155,81 @@ class BoundEvaluator(ExpressionEvaluator):
 
     def scoped_variable(self, toks: list):
         raise ValueError("prepath::key names aren't allowed here")
+
+
+@dataclass(frozen=True)
+class UnitTerm:
+    """A subexpression's unit. `literal` marks one built only from number literals, which takes the unit of what it's
+    added to; `value` is its exact value, where known, so it can be an exponent."""
+
+    unit: Unit
+    literal: bool = False
+    value: Fraction | None = None
+
+
+class UnitEvaluator(Transformer):
+    """Evaluates an expression's unit, from the units of the names in it. Mismatched sums are unknown: literals often
+    stand in for dimensioned constants (e.g. a charge of -1), so a mismatch is usually not an error."""
+
+    def __init__(self, units: Mapping[str, Unit], scoped_units: Mapping[tuple[str, str], Unit]):
+        self.units = units
+        self.scoped_units = scoped_units
+        super().__init__(visit_tokens=True)
+
+    def number(self, toks: list):
+        [tok] = toks
+        return UnitTerm(DIMENSIONLESS, literal=True, value=Fraction(str(tok)))
+
+    def imaginary(self, toks: list):
+        return UnitTerm(DIMENSIONLESS, literal=True)
+
+    def variable(self, toks: list):
+        return UnitTerm(self.units.get(str(toks[0]), UNKNOWN))
+
+    def prepath(self, toks: list):
+        return "/".join(str(tok) for tok in toks)
+
+    def scoped_variable(self, toks: list):
+        [prepath, key] = [str(tok) for tok in toks]
+        return UnitTerm(self.scoped_units.get((prepath, key), UNKNOWN))
+
+    def function_call(self, toks: list):
+        [_, arg] = toks
+        # like --log and --exp, keep the unit
+        return UnitTerm(arg.unit, literal=arg.literal)
+
+    def addition(self, toks: list):
+        return self._sum(*toks, lambda lhs, rhs: lhs + rhs)
+
+    def subtraction(self, toks: list):
+        return self._sum(*toks, lambda lhs, rhs: lhs - rhs)
+
+    def _sum(self, lhs: UnitTerm, rhs: UnitTerm, op: Callable[[Fraction, Fraction], Fraction]) -> UnitTerm:
+        if lhs.literal and rhs.literal:
+            return UnitTerm(DIMENSIONLESS, literal=True, value=_exact(op, lhs.value, rhs.value))
+        if lhs.literal or rhs.literal:
+            return UnitTerm(rhs.unit if lhs.literal else lhs.unit)
+        return UnitTerm(lhs.unit if lhs.unit == rhs.unit else UNKNOWN)
+
+    def multiplication(self, toks: list):
+        [lhs, rhs] = toks
+        return UnitTerm(lhs.unit * rhs.unit, lhs.literal and rhs.literal, _exact(lambda a, b: a * b, lhs.value, rhs.value))
+
+    def division(self, toks: list):
+        [lhs, rhs] = toks
+        return UnitTerm(lhs.unit / rhs.unit, lhs.literal and rhs.literal, _exact(lambda a, b: a / b, lhs.value, rhs.value))
+
+    def exponentiation(self, toks: list):
+        [lhs, rhs] = toks
+        if rhs.literal and rhs.value is not None:
+            return UnitTerm(lhs.unit**rhs.value, lhs.literal, _exact(lambda a, b: a**b if b.denominator == 1 else None, lhs.value, rhs.value))
+        return UnitTerm(DIMENSIONLESS if lhs.unit.is_dimensionless else UNKNOWN)
+
+
+def _exact(op: Callable[[Fraction, Fraction], Fraction | None], lhs: Fraction | None, rhs: Fraction | None) -> Fraction | None:
+    if lhs is None or rhs is None:
+        return None
+    try:
+        return op(lhs, rhs)
+    except ZeroDivisionError:
+        return None

@@ -12,6 +12,7 @@ from typing import TYPE_CHECKING, Callable
 import yaml
 
 from lib.latex import Latex
+from lib.unit import UNKNOWN, Unit, UnitParseError
 from lib.var_info import Geometry, VarInfo
 
 if TYPE_CHECKING:
@@ -82,7 +83,7 @@ def _check_latex(where: str, name: str, value: object) -> str:
     return value
 
 
-def _parse_entry(path: Path, prefix: str | None, key: object, raw: object, parse_pipeline: Callable[[list[str], Latex | None], Pipeline]) -> RegistryEntry:
+def _parse_entry(path: Path, prefix: str | None, key: object, raw: object, parse_pipeline: Callable[[list[str], str | None], Pipeline]) -> RegistryEntry:
     if not isinstance(key, str):
         raise RegistryError(f"{path.name}: key {key!r} must be a string; quote it (YAML reads e.g. on/off/yes/no as booleans)")
     where = f"{path.name}: {key}"
@@ -95,7 +96,11 @@ def _parse_entry(path: Path, prefix: str | None, key: object, raw: object, parse
         raise RegistryError(f"{where}: missing 'display'")
 
     display = _check_latex(where, "display", raw["display"])
-    unit = _check_latex(where, "unit", raw.get("unit", ""))
+    unit_text = _check_latex(where, "unit", raw.get("unit", ""))
+    try:
+        unit = Unit.parse(unit_text)
+    except UnitParseError as e:
+        raise RegistryError(f"{where}: 'unit' {e}") from e
 
     geometry = raw.get("geometry")
     if geometry is not None and geometry not in _GEOMETRIES:
@@ -109,11 +114,11 @@ def _parse_entry(path: Path, prefix: str | None, key: object, raw: object, parse
         if prefix is None:
             raise RegistryError(f"{where}: entries in {SHARED_FILE_STEM}.yml cannot have a pipeline")
         try:
-            pipeline = parse_pipeline(raw_pipeline, Latex(unit) if "unit" in raw else None)
+            pipeline = parse_pipeline(raw_pipeline, unit_text if "unit" in raw else None)
         except ValueError as e:
             raise RegistryError(f"{where}: {e}") from e
 
-    return RegistryEntry(VarInfo(Latex(display), Latex(unit), geometry, key=key), pipeline)
+    return RegistryEntry(VarInfo(Latex(display), unit, geometry, key=key), pipeline)
 
 
 class Registry:
@@ -123,13 +128,13 @@ class Registry:
     @classmethod
     def load(cls, files: list[Path]) -> Registry:
         # Deferred: the parser imports every adaptor, and several adaptors reach the registry via config.
-        from lib.data.adaptors.unit import Unit
+        from lib.data.adaptors.unit import SetUnit
         from lib.data.pipeline import Pipeline
         from lib.parsing.parse import parse_steps
 
-        def parse_pipeline(steps: list[str], unit: Latex | None) -> Pipeline:
+        def parse_pipeline(steps: list[str], unit: str | None) -> Pipeline:
             # a given unit is a final --unit step, overriding the pipeline's; the adaptor itself, since shlex would split a unit with spaces
-            unit_steps = [] if unit is None else [Unit(None, unit)]
+            unit_steps = [] if unit is None else [SetUnit(None, unit)]
             return Pipeline((*parse_steps(steps), *unit_steps))
 
         entries: dict[tuple[str | None, str], RegistryEntry] = {}
@@ -153,7 +158,7 @@ class Registry:
             if entry := self.entry(candidate_prefix, key):
                 return entry.var_info
 
-        return VarInfo(Latex(key), Latex(""), key=key)
+        return VarInfo(Latex(key), UNKNOWN, key=key)
 
     def pipeline(self, prefix: str | None, key: str) -> Pipeline | None:
         entry = self.entry(prefix, key)

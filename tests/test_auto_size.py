@@ -1,9 +1,9 @@
 import numpy as np
 import pytest
 
-from lib.latex import Latex
 from lib.plotting.layout.auto_size import auto_plot_size, is_aspect_locked
 from lib.plotting.plot_info import ImageInfo, LineInfo, PolarMeshInfo
+from lib.unit import UNKNOWN, Unit
 
 DEFAULT_AREA = 5.0 * 3.75
 
@@ -15,12 +15,12 @@ def _image(nx: int, ny: int, x_extent: float, y_extent: float, *, same_unit: boo
         y_dim="z",
         color_dim="f",
         dim_bounds={"y": (0.0, x_extent), "z": (0.0, y_extent), "f": (0.0, 1.0)},
-        dim_units={"y": Latex("d_e"), "z": Latex("d_e" if same_unit else "d_i"), "f": Latex("")},
+        dim_units={"y": Unit.parse("d_e"), "z": Unit.parse("d_e" if same_unit else "d_i"), "f": UNKNOWN},
     )
 
 
 def test_line_panel_gets_default_size():
-    line = LineInfo(x_dim="y", y_dim="f", x_data=np.zeros(3), y_data=np.zeros(3), dim_units={"y": Latex("d_e"), "f": Latex("")})
+    line = LineInfo(x_dim="y", y_dim="f", x_data=np.zeros(3), y_data=np.zeros(3), dim_units={"y": Unit.parse("d_e"), "f": UNKNOWN})
     assert auto_plot_size([line], 100) == pytest.approx((5.0, 3.75))
 
 

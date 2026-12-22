@@ -1,6 +1,7 @@
 import math
 
 from lib.plotting.plot_info import ImageInfo, PlotInfo, PlotInfo2D, PolarMeshInfo
+from lib.unit import UNKNOWN, Unit
 
 DEFAULT_PLOT_SIZE = (5.0, 3.75)
 """A plot area's size when nothing in it asks for another, in inches."""
@@ -20,8 +21,8 @@ def _get_equal_scale_aspect(infos: list[PlotInfo2D]) -> float | None:
     units differ, or the plot area would be more than `MAX_EQUAL_SCALE_RATIO` times longer one way than the other."""
     aspects = []
     for info in infos:
-        x_unit, y_unit = info.dim_units.get(info.x_dim), info.dim_units.get(info.y_dim)
-        if not x_unit or x_unit != y_unit:
+        x_unit, y_unit = info.dim_units.get(info.x_dim, UNKNOWN), info.dim_units.get(info.y_dim, UNKNOWN)
+        if not x_unit.is_known or x_unit.is_dimensionless or x_unit != y_unit:
             return None
 
         (x_lo, x_hi), (y_lo, y_hi) = info.dim_bounds.get(info.x_dim, (None, None)), info.dim_bounds.get(info.y_dim, (None, None))
@@ -73,7 +74,7 @@ def auto_plot_size(infos: list[PlotInfo], dpi: float) -> tuple[float, float]:
     return (width * growth, height * growth)
 
 
-def _equal_scale_spans(infos: list[PlotInfo]) -> tuple[float, float, str] | None:
+def _equal_scale_spans(infos: list[PlotInfo]) -> tuple[float, float, Unit] | None:
     """For a panel with equal x and y scales (not polar), how far its axes span, and their unit; else `None`."""
     if any(isinstance(info, PolarMeshInfo) for info in infos):
         return None

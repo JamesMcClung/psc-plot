@@ -26,6 +26,13 @@ def test_bad_versus_arg_message_names_the_flag(capsys):
     assert "i,j" in err
 
 
+def test_malformed_unit_flag_is_an_argparse_error(capsys):
+    with pytest.raises(SystemExit) as excinfo:
+        parse_args(["pfd", "hx_fc", "--unit", "a / b / c"])
+    assert excinfo.value.code == 2
+    assert "--unit" in capsys.readouterr().err.rsplit("error: ", 1)[-1]
+
+
 def _combining_parser():
     parser = argparse.ArgumentParser(prog="t")
     parser.add_argument("-s", nargs="*", default=None, dest="save", action=get_store_combined_args_action(tuple))

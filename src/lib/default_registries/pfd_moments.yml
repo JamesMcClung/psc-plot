@@ -7,7 +7,6 @@
 
 rho:
   display: '\rho'
-  unit: 'en_0'
   pipeline:
     - --derive rho=rho_i+rho_e
 

@@ -10,6 +10,7 @@ from lib.data.data_with_attrs import DataWithAttrs, Field, List, Metadata
 from lib.data.data_world import DataWorld
 from lib.has_name_fragments import HasNameFragments
 from lib.latex import Latex
+from lib.unit import Unit
 
 
 def _fail_apply_field(adaptor_type: type[Adaptor]):
@@ -53,7 +54,7 @@ class MetadataAdaptor(Adaptor):
     def get_modified_display_latex(self, metadata: Metadata) -> Latex:
         return metadata.active_var_info.display
 
-    def get_modified_unit_latex(self, metadata: Metadata) -> Latex:
+    def get_modified_unit(self, metadata: Metadata) -> Unit:
         return metadata.active_var_info.unit
 
     def apply(self, data: DataWithAttrs) -> DataWithAttrs:
@@ -61,8 +62,8 @@ class MetadataAdaptor(Adaptor):
 
         if info := data.active_info:
             display_latex = self.get_modified_display_latex(data.metadata) if info.display else info.display
-            unit_latex = self.get_modified_unit_latex(data.metadata)
-            data = data.with_active(info=info.assign(display=display_latex, unit=unit_latex))
+            unit = self.get_modified_unit(data.metadata)
+            data = data.with_active(info=info.assign(display=display_latex, unit=unit))
 
         return data
 

@@ -6,6 +6,7 @@ from conftest import CONFIG_2D
 from lib.data.adaptors.diff import Diff, _Diff1d, parse, parse_diffs_1d
 from lib.data.adaptors.partial import parse_partial
 from lib.data.loader import load
+from lib.unit import Unit
 
 
 def _pfd_hy():
@@ -67,20 +68,24 @@ def test_display_and_name_fragments():
     assert partial.get_name_fragments() == ["partial_truncate_y=+1"]
 
 
-B_UNIT = "m_\\text{e}\\omega_\\text{pe}/e"
+D_UNIT = Unit.parse("d_\\text{e}")
 
 
-def _unit_after(adaptor) -> str:
-    return adaptor.apply(_pfd_hy()).metadata.active_var_info.unit.latex
+def _unit_after(adaptor) -> Unit:
+    return adaptor.apply(_pfd_hy()).metadata.active_var_info.unit
+
+
+def _b_unit() -> Unit:
+    return _pfd_hy().metadata.active_var_info.unit
 
 
 def test_diff_keeps_unit():
-    assert _unit_after(parse(["y=+"])) == B_UNIT
+    assert _unit_after(parse(["y=+"])) == _b_unit()
 
 
 def test_partial_divides_unit_by_dim_unit():
-    assert _unit_after(parse_partial(["y=+"])) == f"({B_UNIT})\\,d_\\text{{e}}^{{-1}}"
+    assert _unit_after(parse_partial(["y=+"])) == _b_unit() / D_UNIT
 
 
 def test_partial_combines_dims_with_one_unit():
-    assert _unit_after(parse_partial(["y=+", "z=+"])) == f"({B_UNIT})\\,d_\\text{{e}}^{{-2}}"
+    assert _unit_after(parse_partial(["y=+", "z=+"])) == _b_unit() / D_UNIT**2

@@ -1,6 +1,7 @@
 import argparse
 import re
 import typing
+from fractions import Fraction
 
 
 def is_identifier(val: str) -> bool:
@@ -53,6 +54,14 @@ def parse_number[T](num_arg: str, num_name: str, num_parser: typing.Callable[[st
             raise ValueError(num_parser)
 
         raise argparse.ArgumentTypeError(f"Expected {num_name} to be {num_type_desc}; got '{num_arg}'")
+
+
+def parse_exponent(arg: str, name: str) -> Fraction:
+    """An exact exponent: an integer, a decimal, or a fraction `p/q`."""
+    try:
+        return Fraction(arg)
+    except ValueError, ZeroDivisionError:
+        raise argparse.ArgumentTypeError(f"Expected {name} to be a number or fraction; got '{arg}'")
 
 
 @typing.overload

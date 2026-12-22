@@ -6,12 +6,13 @@ import numpy as np
 import xarray as xr
 
 from lib.data.adaptor import Adaptor
-from lib.data.data_with_attrs import Field, FieldMetadata, LazyList, List
+from lib.data.data_with_attrs import Field, FieldMetadata, LazyList, List, ListMetadata
 from lib.data.data_world import DataWorld
 from lib.data.types import VarKey
 from lib.file_util import split_prepath
 from lib.parsing import parse_util
 from lib.parsing.args_registry import arg_parser
+from lib.unit import DIMENSIONLESS, UNKNOWN, Unit
 from lib.var_info import VarInfo
 
 
@@ -168,10 +169,13 @@ class Bin(Adaptor):
         keys_to_nbins = {key: nbins for key, nbins in self.keys_to_nbins.items() if key not in scalar_coords}
 
         bin_edgess = _guess_bin_edgess(data, keys_to_nbins)
+        normalized_keys = list(keys_to_nbins)
 
         if isinstance(data, LazyList):
             if data.metadata.partition_dim in keys_to_nbins and data.metadata.partition_ranges is not None:
                 binned_data = _histogram_per_step(data, keys_to_nbins, bin_edgess, self.density)
+                # each step's density is normalized on its own
+                normalized_keys = [key for key in keys_to_nbins if key != data.metadata.partition_dim]
             else:
                 binned_data, _ = dask.array.histogramdd(
                     [data[key].to_dask_array() for key in keys_to_nbins],
@@ -204,8 +208,22 @@ class Bin(Adaptor):
         new_var_infos = {key: data.metadata.var_infos[key] for key in da.coords if key in data.metadata.var_infos}
         # want: psc-plot prt.i --derive K="ux^2+uy^2+uz^2" --bin K=128 -v K --scale log
 
-        new_var_infos["f"] = f_info
+        f_unit = self._f_unit(data.metadata, normalized_keys)
+        # unknown e.g. with an unknown weight: the registry may know better
+        new_var_infos["f"] = f_info.assign(unit=f_unit) if f_unit.is_known else f_info
         return Field({"f": da}, FieldMetadata.create_from(data.metadata, active_key="f", var_infos=new_var_infos))
+
+    def _f_unit(self, metadata: ListMetadata, normalized_keys: list[VarKey]) -> Unit:
+        if self.density:
+            # numpy normalizes a density to integrate to 1 over `normalized_keys`, so the weights' unit cancels
+            unit = DIMENSIONLESS
+            for key in normalized_keys:
+                unit /= metadata.var_infos[key].unit if key in metadata.var_infos else UNKNOWN
+            return unit
+        if metadata.weight_key is None:
+            return DIMENSIONLESS
+        info = metadata.var_infos.get(metadata.weight_key)
+        return info.unit if info else UNKNOWN
 
     def get_name_fragments(self) -> list[str]:
         subfrags = "_".join(f"{varname}={nbins}" if nbins else varname for varname, nbins in self.keys_to_nbins.items())

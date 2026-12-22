@@ -8,6 +8,7 @@ from lib.config import PscPlotConfig
 from lib.data.adaptors.copy import Copy
 from lib.data.loader import load
 from lib.registry import Registry, RegistryError
+from lib.unit import DIMENSIONLESS, UNKNOWN, Unit
 
 # --- default registry ---
 
@@ -23,13 +24,26 @@ def test_default_registry_covers_test_data(prefix):
 def test_prefix_entry_wins_over_shared(tmp_path):
     registry = write_registry(tmp_path, {"shared": "x: {display: 'x', unit: 'd', geometry: linear}\n", "prt": "x: {display: 'x', unit: 'p'}\n"}).registry
     assert registry.entry(None, "x").var_info.geometry == "linear"
-    assert registry.lookup("prt", "x").unit.latex == "p"
-    assert registry.lookup("pfd", "x").unit.latex == "d"
+    assert registry.lookup("prt", "x").unit == Unit.parse("p")
+    assert registry.lookup("pfd", "x").unit == Unit.parse("d")
 
 
 def test_lookup_unknown_key_falls_back_to_key():
     info = Registry.load([]).lookup("pfd", "mystery")
-    assert (info.display.latex, info.unit.latex, info.key) == ("mystery", "", "mystery")
+    assert (info.display.latex, info.unit, info.key) == ("mystery", UNKNOWN, "mystery")
+
+
+def test_absent_unit_is_unknown_and_one_is_dimensionless(tmp_path):
+    registry = write_registry(tmp_path, {"pfd": "a: {display: 'a'}\nb: {display: 'b', unit: '1'}\n"}).registry
+    assert registry.lookup("pfd", "a").unit == UNKNOWN
+    assert registry.lookup("pfd", "b").unit == DIMENSIONLESS
+
+
+@pytest.mark.parametrize("unit", ["c^{x}", "a / b / c"])
+def test_malformed_unit_is_a_registry_error(tmp_path, unit):
+    config = write_registry(tmp_path, {"pfd": f"a: {{display: 'a', unit: '{unit}'}}\n"})
+    with pytest.raises(RegistryError, match=r"pfd\.yml: a: 'unit'"):
+        config.registry
 
 
 def test_prt_species_prefix_normalizes_to_prt(tmp_path):
