@@ -94,6 +94,11 @@ def test_different_scales_dont_share():
     assert len(_colorbars(plot)) == 2
 
 
+def test_auto_symlog_same_decade_shares():
+    plot = _plot("pfd hx_fc -i t=-1 --scale symlog -v y z loc=1,1 -w hx_fc --mul 1.01 --scale symlog -v y z loc=2,1")
+    assert len(_colorbars(plot)) == 1
+
+
 def test_stack_differing_times_label_in_corners():
     """Stacked panels have no titles, so the corners say which time each shows."""
     plot = _plot(STACK_DIFFERENT_TIMES)

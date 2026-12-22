@@ -35,7 +35,8 @@ class PolarFieldRenderer(Renderer[Field, SpatialDimsRTheta, PolarMeshInfo]):
             theta_vertices=theta_vertices,
             subject_dim=color_dim,
             dim_scales={
-                r_dim: frame_data.metadata.var_infos[r_dim].scale,
+                # r has no dim_bounds entry, so it can't be resolved with the others
+                r_dim: frame_data.metadata.var_infos[r_dim].scale.resolve((r_vertices[0], r_vertices[-1])),
                 color_dim: frame_data.metadata.var_infos[color_dim].scale,
             },
             dim_bounds={

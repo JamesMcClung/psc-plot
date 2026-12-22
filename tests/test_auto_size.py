@@ -11,6 +11,8 @@ DEFAULT_AREA = 5.0 * 3.75
 def _image(nx: int, ny: int, x_extent: float, y_extent: float, *, same_unit: bool) -> ImageInfo:
     return ImageInfo(
         data=np.zeros((ny, nx)),
+        x_edges=np.linspace(0.0, x_extent, nx + 1),
+        y_edges=np.linspace(0.0, y_extent, ny + 1),
         x_dim="y",
         y_dim="z",
         color_dim="f",

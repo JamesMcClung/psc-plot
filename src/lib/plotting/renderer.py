@@ -13,6 +13,9 @@ class Renderer[D: DataWithAttrs = DataWithAttrs, SD: SpatialDims = SpatialDims, 
     def __init__(self, plot_target: PlotTarget[D, SD]):
         self.plot_target = plot_target
         self.plot_info = self._init_plot_info()
+        # global bounds (every frame), so a data-dependent scale stays put during an animation
+        info = self.plot_info
+        info.dim_scales = {dim: scale.resolve(info.dim_bounds[dim]) if dim in info.dim_bounds else scale for dim, scale in info.dim_scales.items()}
         self.plot_info.frames_scalar_coord_values = [self.get_scalar_coord_values(frame) for frame in range(self.get_n_frames())]
 
     def _get_data_at_frame(self, frame: int) -> D:

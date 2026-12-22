@@ -32,7 +32,9 @@ class DataSetter[A: Artist = Artist, I: PlotInfo = PlotInfo](ABC):
         if isinstance(info, LineInfo):
             return LineSetter(axes, info)
         if isinstance(info, ImageInfo):
-            return ImageSetter(axes, info)
+            if _evenly_spaced(info.x_edges) and _evenly_spaced(info.y_edges):
+                return ImageSetter(axes, info)
+            return MeshImageSetter(axes, info)
         if isinstance(info, ScatterInfo):
             return ScatterSetter(axes, info)
         if isinstance(info, PolarMeshInfo):
@@ -90,6 +92,48 @@ class ImageSetter(DataSetter[AxesImage, ImageInfo]):
         j0, j1 = sorted(np.clip(np.floor((np.array([by0, by1]) - y0) / (y1 - y0) * ny), 0, ny - 1).astype(int))
 
         return self.artist.to_rgba(data[j0 : j1 + 1, i0 : i1 + 1])
+
+
+class MeshImageSetter(DataSetter[QuadMesh, ImageInfo]):
+    """An image whose cells aren't evenly spaced in data space, e.g. bins made with a log or symlog scale, which
+    `imshow` can't place."""
+
+    def update(self):
+        self.artist.set_array(self.info.data)
+
+    @staticmethod
+    def setup_artist(ax: Axes, info: ImageInfo) -> QuadMesh:
+        return ax.pcolormesh(
+            info.x_edges,
+            info.y_edges,
+            info.data,
+            shading="flat",
+            norm=info.dim_scales[info.color_dim].to_color_norm(),
+        )
+
+    def get_colors_within(self, bbox: Bbox) -> np.ndarray | None:
+        data = self.artist.get_array()
+        if data is None:
+            return None
+
+        x_edges, y_edges = self.info.x_edges, self.info.y_edges
+        data = np.reshape(data, (len(y_edges) - 1, len(x_edges) - 1))
+        (bx0, by0), (bx1, by1) = self.artist.axes.transData.inverted().transform(bbox.get_points())
+
+        i0, i1 = sorted(_cells_containing(x_edges, [bx0, bx1]))
+        j0, j1 = sorted(_cells_containing(y_edges, [by0, by1]))
+
+        return self.artist.to_rgba(data[j0 : j1 + 1, i0 : i1 + 1])
+
+
+def _evenly_spaced(edges: np.ndarray) -> bool:
+    spacings = np.diff(edges)
+    return bool(np.allclose(spacings, spacings[0]))
+
+
+def _cells_containing(edges: np.ndarray, values: list[float]) -> np.ndarray:
+    """The index of the cell each value lies in, clipped to the cells there are."""
+    return np.clip(np.searchsorted(edges, values, side="right") - 1, 0, len(edges) - 2)
 
 
 class ScatterSetter(DataSetter[PathCollection, ScatterInfo]):

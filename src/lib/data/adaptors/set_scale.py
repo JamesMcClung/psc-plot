@@ -29,7 +29,7 @@ SCALE_FORMAT = f"[var_key=]{ANY_SCALE_ARGS_FORMAT}"
 @arg_parser(
     flags="--scale",
     metavar=SCALE_FORMAT,
-    help="set the axis scale or color normalization of the given quantity (default is 'linear')",
+    help="set the axis scale or color normalization of the given quantity (default is 'linear'). A bare 'symlog' picks its linear threshold automatically: the power of ten two decades below the data's largest magnitude",
     dest="adaptors",
 )
 def parse_scale(arg: str) -> Scale:
