@@ -144,3 +144,11 @@ def test_near_constant_view_plans_distinct_majors(scale, center):
 def test_near_constant_linear_view_factors_out_an_offset():
     plan = plan_ticks(spec(lower=1 - 1e-14, upper=1 + 1e-14))
     assert plan.offset == 1.0 and plan.offset_text and len({l.text for l in plan.labels if l.kind == "major"}) >= 2
+
+
+def test_needed_length_gives_up_on_labels_that_never_fit():
+    from lib.plotting.tick_plan import _needed_length
+
+    with pytest.warns(UserWarning, match="never fit"):
+        needed = _needed_length(spec(), [0.5, 0.5], [6.0, 6.0])  # one position: no length separates them
+    assert 0 < needed < float("inf")

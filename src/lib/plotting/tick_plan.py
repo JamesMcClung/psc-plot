@@ -2,6 +2,7 @@
 
 Pure: every position is in points along the axis, and label sizes come from the spec's `measure`, so nothing here makes artists."""
 
+import warnings
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, replace
 from typing import Literal
@@ -15,6 +16,8 @@ TICK_LABEL_MIN_GAP = 2.0
 MIN_LABEL_COVERAGE = 1 / 8
 """The fraction of the axis length the major labels should cover; the planner takes the fewest majors that do."""
 _BISECT_STEPS = 50
+_MAX_DOUBLINGS = 20
+"""Labels that don't fit at 2²⁰ times their own total size never will (they share a position)."""
 
 
 @dataclass(frozen=True)
@@ -98,9 +101,15 @@ def _needed_length(spec: AxisSpec, fractions: Sequence[float], extents: Sequence
     """The least length at which the labels fit. Positions scale with length and tucking only clamps them, so each
     neighbor gap only grows with length, and bisection finds the threshold."""
     lower = 0.0
-    upper = sum(extents) + len(extents) * TICK_LABEL_MIN_GAP + sum(_insets(spec))
-    while not _fits(_major_boxes(spec, fractions, extents, upper)):
+    estimate = upper = sum(extents) + len(extents) * TICK_LABEL_MIN_GAP + sum(_insets(spec))
+    for _ in range(_MAX_DOUBLINGS):
+        if _fits(_major_boxes(spec, fractions, extents, upper)):
+            break
         lower, upper = upper, 2 * upper
+    else:
+        # More room can't help, so ask for no more than the labels' own size.
+        warnings.warn(f"tick labels {[round(f, 6) for f in fractions]} (as fractions of the axis) never fit", stacklevel=2)
+        return estimate
     for _ in range(_BISECT_STEPS):
         middle = (lower + upper) / 2
         lower, upper = (lower, middle) if _fits(_major_boxes(spec, fractions, extents, middle)) else (middle, upper)
