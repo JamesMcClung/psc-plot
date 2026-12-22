@@ -5,6 +5,7 @@ The texts are added to the axes, so they count in its tight bbox. Each sits at i
 from dataclasses import dataclass, field
 from typing import Literal
 
+import matplotlib
 from matplotlib import pyplot as plt
 from matplotlib.axis import Axis
 from matplotlib.colorbar import Colorbar
@@ -49,6 +50,9 @@ class AxisTickLabels:
         axis.axes.add_artist(offset_text)
         labels = cls(axis, scale, side, flush, pinned_exponent, offset_text, show_offset_text, colorbar=colorbar)
         # matplotlib places the axis label past its own tick labels' boxes, which are empty now: past ours instead.
+        # The method is private, so a matplotlib without it would silently put axis labels over our texts.
+        if not callable(getattr(Axis, "_get_tick_boxes_siblings", None)):
+            raise RuntimeError(f"matplotlib {matplotlib.__version__} has no Axis._get_tick_boxes_siblings, which AxisTickLabels overrides to place axis labels past its tick labels")
         axis._get_tick_boxes_siblings = labels._tick_label_boxes
         return labels
 

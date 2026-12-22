@@ -104,3 +104,27 @@ def test_vertical_axis_texts_sit_outside_and_inside_span(side):
         text_box = t.get_window_extent(renderer)
         assert box.y0 - 0.5 <= text_box.y0 and text_box.y1 <= box.y1 + 0.5
         assert text_box.x1 <= box.x0 if side == "left" else text_box.x0 >= box.x1
+
+
+def test_fails_loudly_without_matplotlibs_tick_box_hook(monkeypatch):
+    from matplotlib.axis import Axis
+
+    monkeypatch.delattr(Axis, "_get_tick_boxes_siblings")
+    with pytest.raises(RuntimeError, match="_get_tick_boxes_siblings"):
+        make()
+
+
+def test_axis_labels_clear_our_tick_labels():
+    from conftest import make_initialized_plot
+
+    plot = make_initialized_plot("pfd hx_fc -i t=-1 -v y z".split())
+    fig = plot.fig
+    fig.draw_without_rendering()
+    renderer = fig.canvas.get_renderer()
+    panel = plot.grid.panels[(1, 1)]
+    ax = panel.axes[0]
+    x_texts, y_texts = panel.tick_labels[ax.xaxis].texts, panel.tick_labels[ax.yaxis].texts
+    assert x_texts and y_texts
+    x_label, y_label = ax.xaxis.label.get_window_extent(renderer), ax.yaxis.label.get_window_extent(renderer)
+    assert all(x_label.y1 <= t.get_window_extent(renderer).y0 for t in x_texts)
+    assert all(y_label.x1 <= t.get_window_extent(renderer).x0 for t in y_texts)
