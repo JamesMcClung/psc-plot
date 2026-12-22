@@ -172,3 +172,10 @@ def test_side_by_side_junction_line_is_vertical():
 
 def test_no_junction_lines_without_junctions():
     assert _plot("pfd hx_fc -i t=-1 -v y").grid.junction_lines == []
+
+
+def test_near_constant_colorbar_plans():
+    """Values within 1e-14 of 1 once hung the planner; the bar factors out the 1 and labels the rest."""
+    colorbar = _colorbar(_plot("pfd hx_fc -i t=-1 --mul 1e-12 --add 1 -v y z"))
+    plan = colorbar.tick_labels.plan
+    assert len(set(plan.majors)) >= 2 and plan.offset == 1.0
