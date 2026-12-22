@@ -5,7 +5,7 @@ from lib.parsing import parse_util
 from lib.parsing.args_registry import arg_parser
 from lib.plotting.hook import DrawMessage, Hook
 from lib.plotting.plot_info import ImageInfo
-from lib.scale import LogScale
+from lib.scale import LogScale, Scale
 
 
 class Contour(Hook):
@@ -31,16 +31,23 @@ class Contour(Hook):
         else:
             levels = np.linspace(np.nanmin(info.data), np.nanmax(info.data), self.n_intervals + 1)
         self.contours = message.axes.contour(
+            _middles(info.x_edges, info.dim_scales[info.x_dim]),
+            _middles(info.y_edges, info.dim_scales[info.y_dim]),
             info.data,
             levels=levels,
-            origin="lower",
-            extent=(*info.dim_bounds[info.x_dim], *info.dim_bounds[info.y_dim]),
             colors="black",
             linewidths=0.5,
         )
 
     def get_name_fragments(self) -> list[str]:
         return [f"contour_{self.n_intervals}"]
+
+
+def _middles(edges: np.ndarray, scale: Scale) -> np.ndarray:
+    """The cells' middles along the axis, where they're drawn: on a log axis, `[1, 10]`'s is `√10`, not `5.5`."""
+    transform = scale.transform()
+    positions = transform.transform(edges)
+    return transform.inverted().transform((positions[:-1] + positions[1:]) / 2)
 
 
 @arg_parser(
