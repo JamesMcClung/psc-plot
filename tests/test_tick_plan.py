@@ -1,0 +1,104 @@
+import numpy as np
+import pytest
+
+from lib.plotting.tick_plan import TICK_LABEL_MIN_GAP, AxisSpec, axis_position, plan_ticks
+from lib.scale import LinearScale, LogScale, SymLogScale
+
+
+def measure(text: str) -> tuple[float, float]:
+    return 6.0 * len(text), 10.0
+
+
+def spec(**kw) -> AxisSpec:
+    return AxisSpec(**{"scale": LinearScale(), "lower": 0.0, "upper": 1.0, "length": 300.0, "horizontal": True, "flush": (False, False), "measure": measure, **kw})
+
+
+def _extent(text: str) -> float:
+    return 6.0 * len(text)
+
+
+def test_axis_position_maps_bounds_to_ends():
+    s = spec(scale=LogScale(), lower=1, upper=100)
+    assert (axis_position(s, 1), axis_position(s, 10), axis_position(s, 100)) == pytest.approx((0, 150, 300))
+
+
+def test_at_least_two_labeled_majors():
+    assert len([l for l in plan_ticks(spec()).labels if l.kind == "major"]) >= 2
+
+
+def test_fewest_majors_meeting_coverage():
+    plan = plan_ticks(spec())
+    # ScalarFormatter labels: "0", "1" cover 12pt < 300/8; "0.0", "0.5", "1.0" cover 54pt ≥ 37.5
+    assert np.allclose(plan.majors, (0, 0.5, 1))
+
+
+@pytest.mark.parametrize("length", [40, 80, 300])
+@pytest.mark.parametrize("scale,lower,upper", [(LinearScale(), 0, 1), (LogScale(), 1, 100), (SymLogScale(10.0), 0, 1000)])
+def test_labels_never_overlap(length, scale, lower, upper):
+    plan = plan_ticks(spec(scale=scale, lower=lower, upper=upper, length=length))
+    assert plan.needed_length <= length  # these all fit, so the overlap check below isn't vacuous
+    for row in {l.row for l in plan.labels}:
+        on_row = sorted((l for l in plan.labels if l.row == row), key=lambda l: l.center)
+        for prev, nxt in zip(on_row, on_row[1:]):
+            assert (nxt.center - _extent(nxt.text) / 2) - (prev.center + _extent(prev.text) / 2) >= TICK_LABEL_MIN_GAP - 1e-9
+
+
+def test_tucked_to_box_not_tick():
+    plan = plan_ticks(spec(lower=-0.01, upper=1))  # a major at 0 sits 3pt inside the low end
+    first = min((l for l in plan.labels if l.kind == "major"), key=lambda l: l.center)
+    assert first.center - 6.0 * len(first.text) / 2 == pytest.approx(0.0)
+
+
+def test_flush_end_insets_by_half_gap():
+    first = min((l for l in plan_ticks(spec(flush=(True, False))).labels if l.kind == "major"), key=lambda l: l.center)
+    assert first.center - 6.0 * len(first.text) / 2 == pytest.approx(TICK_LABEL_MIN_GAP / 2)
+
+
+def test_boundary_label_one_more_significant_digit():
+    plan = plan_ticks(spec(upper=0.27, length=300))  # majors "0.0", "0.1", "0.2": 1 digit each, so the edge gets 2
+    assert [l.text for l in plan.labels if l.kind == "boundary" and l.value == 0.27] == ["0.27"]
+
+
+def test_boundary_dropped_when_it_collides():
+    # length 400 picks 0.1 steps, so "0.3" sits at the edge where "0.30" would go. Vertical, so there's no second row to move it to.
+    plan = plan_ticks(spec(upper=0.300288, length=400, horizontal=False, measure=lambda t: (10.0, 6.0 * len(t))))
+    assert 0.300288 not in plan.boundaries
+    assert 0.300288 not in plan.minors
+
+
+def test_colliding_boundary_takes_second_row_on_horizontal_axes():
+    plan = plan_ticks(spec(upper=0.300288, length=400))
+    assert [(l.text, l.row) for l in plan.labels if l.kind == "boundary" and l.value == 0.300288] == [("0.30", 1)]
+
+
+def test_boundary_moves_to_second_row_on_horizontal_axes():
+    plan = plan_ticks(spec(upper=0.31, length=60))  # majors "0.0", "0.2"; "0.31" overlaps "0.2" on row 0
+    assert [l.row for l in plan.labels if l.kind == "boundary" and l.value == 0.31] == [1]
+
+
+def test_vertical_axes_have_no_second_row():
+    assert all(l.row == 0 for l in plan_ticks(spec(upper=0.31, length=60, horizontal=False, measure=lambda t: (10.0, 6.0 * len(t)))).labels)
+
+
+def test_needed_length_when_two_dont_fit():
+    plan = plan_ticks(spec(length=10))
+    assert plan.needed_length > 10 and len(plan.majors) >= 2
+
+
+def test_needed_length_is_where_the_pair_just_fits():
+    # "0" and "1", tucked to the ends, need 6 + 2 + 6 pt
+    assert plan_ticks(spec(length=10)).needed_length == pytest.approx(14.0, abs=1e-6)
+
+
+def test_minors_exclude_majors_and_boundaries():
+    plan = plan_ticks(spec(upper=0.27))
+    assert plan.minors and not set(plan.minors) & (set(plan.majors) | set(plan.boundaries))
+
+
+def test_symlog_sub_decade_axis_is_not_blank():
+    assert len(plan_ticks(spec(scale=SymLogScale(0.1), lower=-78.8, upper=-78.5)).majors) >= 2
+
+
+def test_log_minor_labels_never_appear():
+    plan = plan_ticks(spec(scale=LogScale(), lower=2, upper=8))
+    assert all(l.kind == "boundary" or l.value in plan.majors for l in plan.labels)

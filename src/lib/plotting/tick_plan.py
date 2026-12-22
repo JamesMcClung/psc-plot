@@ -1,0 +1,166 @@
+"""The tick planner: picks an axis's majors from the candidate menu, places and tucks their labels, adds boundary ticks, and reports the length it needs.
+
+Pure: every position is in points along the axis, and label sizes come from the spec's `measure`, so nothing here makes artists."""
+
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass
+from typing import Literal
+
+from lib.plotting.tick_candidates import Candidate, candidates
+from lib.plotting.tick_format import boundary_text, significant_digits
+from lib.scale import Scale
+
+TICK_LABEL_MIN_GAP = 2.0
+"""Points between neighboring labels on a row."""
+MIN_LABEL_COVERAGE = 1 / 8
+"""The fraction of the axis length the major labels should cover; the planner takes the fewest majors that do."""
+_BISECT_STEPS = 50
+
+
+@dataclass(frozen=True)
+class AxisSpec:
+    scale: Scale
+    """Resolved."""
+    lower: float
+    upper: float
+    length: float
+    """Points."""
+    horizontal: bool
+    flush: tuple[bool, bool]
+    """Whether the (lower, upper) end meets another panel's edge."""
+    measure: Callable[[str], tuple[float, float]]
+    """Label text → (width, height) in points."""
+    pinned_exponent: int | None = None
+
+
+@dataclass(frozen=True)
+class PlannedLabel:
+    value: float
+    text: str
+    kind: Literal["major", "boundary"]
+    center: float
+    """Points along the axis, after tucking."""
+    row: int
+    """0 is the main row; row 1, below it, exists only on horizontal axes and only for boundary labels."""
+
+
+@dataclass(frozen=True)
+class TickPlan:
+    majors: tuple[float, ...]
+    minors: tuple[float, ...]
+    boundaries: tuple[float, ...]
+    labels: tuple[PlannedLabel, ...]
+    offset: float
+    exponent: int
+    offset_text: str
+    needed_length: float
+    """The least length at which the chosen majors' labels fit; at most `length` whenever they fit."""
+
+
+def axis_position(spec: AxisSpec, value: float) -> float:
+    """Points from the axis' lower end to `value`."""
+    transform = spec.scale.transform()
+    lo, hi = float(transform.transform(spec.lower)), float(transform.transform(spec.upper))
+    return (float(transform.transform(value)) - lo) / (hi - lo) * spec.length
+
+
+def _insets(spec: AxisSpec) -> tuple[float, float]:
+    # At a flush end the junction's separator line runs along the edge, so text stops short of it.
+    return tuple(TICK_LABEL_MIN_GAP / 2 if flush else 0.0 for flush in spec.flush)
+
+
+def _tucked(center: float, extent: float, length: float, insets: tuple[float, float]) -> float:
+    """`center` slid so the label's box lies inside the axis' ends (clamped to the box edge, not to the tick)."""
+    return max(insets[0] + extent / 2, min(center, length - insets[1] - extent / 2))
+
+
+def _extent(spec: AxisSpec, text: str) -> float:
+    width, height = spec.measure(text)
+    return width if spec.horizontal else height
+
+
+def _apart(a: tuple[float, float], b: tuple[float, float]) -> bool:
+    """Whether two (center, extent) boxes keep the minimum gap."""
+    return abs(a[0] - b[0]) - (a[1] + b[1]) / 2 >= TICK_LABEL_MIN_GAP - 1e-9
+
+
+def _major_boxes(spec: AxisSpec, fractions: Sequence[float], extents: Sequence[float], length: float) -> list[tuple[float, float]]:
+    insets = _insets(spec)
+    return [(_tucked(f * length, e, length, insets), e) for f, e in zip(fractions, extents)]
+
+
+def _fits(boxes: Sequence[tuple[float, float]]) -> bool:
+    ordered = sorted(boxes)
+    return all(_apart(a, b) for a, b in zip(ordered, ordered[1:]))
+
+
+def _needed_length(spec: AxisSpec, fractions: Sequence[float], extents: Sequence[float]) -> float:
+    """The least length at which the labels fit. Positions scale with length and tucking only clamps them, so each
+    neighbor gap only grows with length, and bisection finds the threshold."""
+    lower = 0.0
+    upper = sum(extents) + len(extents) * TICK_LABEL_MIN_GAP + sum(_insets(spec))
+    while not _fits(_major_boxes(spec, fractions, extents, upper)):
+        lower, upper = upper, 2 * upper
+    for _ in range(_BISECT_STEPS):
+        middle = (lower + upper) / 2
+        lower, upper = (lower, middle) if _fits(_major_boxes(spec, fractions, extents, middle)) else (middle, upper)
+    return upper
+
+
+@dataclass(frozen=True)
+class _Scored:
+    candidate: Candidate
+    fractions: list[float]
+    extents: list[float]
+    fits: bool
+    coverage: float
+
+
+def _score(spec: AxisSpec, candidate: Candidate) -> _Scored:
+    fractions = [axis_position(spec, v) / spec.length for v in candidate.majors]
+    extents = [_extent(spec, t) for t in candidate.texts]
+    fits = _fits(_major_boxes(spec, fractions, extents, spec.length))
+    return _Scored(candidate, fractions, extents, fits, sum(extents) / spec.length)
+
+
+def _choose(scored: Sequence[_Scored]) -> _Scored:
+    def sparsest(options):
+        return min(options, key=lambda s: (len(s.candidate.majors), s.candidate.decimals))
+
+    fitting = [s for s in scored if s.fits]
+    covering = [s for s in fitting if s.coverage >= MIN_LABEL_COVERAGE]
+    if covering:
+        return sparsest(covering)
+    if fitting:
+        return max(fitting, key=lambda s: s.coverage)
+    return sparsest(scored)
+
+
+def plan_ticks(spec: AxisSpec) -> TickPlan:
+    scored = [_score(spec, c) for c in candidates(spec.scale, spec.lower, spec.upper, spec.pinned_exponent)]
+    if not scored:
+        return TickPlan((), (), (), (), 0.0, 0, "", 0.0)
+    chosen = _choose(scored)
+    candidate = chosen.candidate
+    boxes = _major_boxes(spec, chosen.fractions, chosen.extents, spec.length)
+    labels = [PlannedLabel(v, t, "major", center, 0) for v, t, (center, _) in zip(candidate.majors, candidate.texts, boxes)]
+    rows: dict[int, list[tuple[float, float]]] = {0: list(boxes), 1: []}
+
+    boundaries: list[float] = []
+    digits = max(significant_digits(m) for m in candidate.mantissas) + 1
+    insets = _insets(spec)
+    for value in (spec.lower, spec.upper):
+        text, _ = boundary_text(value, digits, log_form=candidate.log_form, offset=candidate.offset, exponent=candidate.exponent)
+        extent = _extent(spec, text)
+        box = (_tucked(axis_position(spec, value), extent, spec.length, insets), extent)
+        for row in (0, 1) if spec.horizontal else (0,):
+            if all(_apart(box, other) for other in rows[row]):
+                rows[row].append(box)
+                labels.append(PlannedLabel(value, text, "boundary", box[0], row))
+                boundaries.append(value)
+                break
+
+    taken = set(candidate.majors) | set(boundaries)
+    minors = tuple(v for v in candidate.minor_rule(lambda v: axis_position(spec, v)) if v not in taken)
+    needed = _needed_length(spec, chosen.fractions, chosen.extents)
+    return TickPlan(candidate.majors, minors, tuple(boundaries), tuple(labels), candidate.offset, candidate.exponent, candidate.offset_text, needed)
