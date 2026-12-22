@@ -11,34 +11,34 @@ rho:
     - --derive rho=rho_i+rho_e
 
 # electrons
-rho_e: {display: '\rho_\text{e}', unit: 'e n_0'}
-jx_e: {display: 'j_{x,\text{e}}', unit: 'e n_0 c'}
-jy_e: {display: 'j_{y,\text{e}}', unit: 'e n_0 c'}
-jz_e: {display: 'j_{z,\text{e}}', unit: 'e n_0 c'}
-px_e: {display: 'p_{x,\text{e}}', unit: 'n_0 m_\text{e} c'}
-py_e: {display: 'p_{y,\text{e}}', unit: 'n_0 m_\text{e} c'}
-pz_e: {display: 'p_{z,\text{e}}', unit: 'n_0 m_\text{e} c'}
-txx_e: {display: 'T_{xx,\text{e}}', unit: 'n_0 m_\text{e} c^2'}
-tyy_e: {display: 'T_{yy,\text{e}}', unit: 'n_0 m_\text{e} c^2'}
-tzz_e: {display: 'T_{zz,\text{e}}', unit: 'n_0 m_\text{e} c^2'}
-txy_e: {display: 'T_{xy,\text{e}}', unit: 'n_0 m_\text{e} c^2'}
-tyz_e: {display: 'T_{yz,\text{e}}', unit: 'n_0 m_\text{e} c^2'}
-tzx_e: {display: 'T_{zx,\text{e}}', unit: 'n_0 m_\text{e} c^2'}
+rho_e: {display: '\rho_\text{e}', unit: 'en_0'}
+jx_e: {display: 'j_{x,\text{e}}', unit: 'en_0c'}
+jy_e: {display: 'j_{y,\text{e}}', unit: 'en_0c'}
+jz_e: {display: 'j_{z,\text{e}}', unit: 'en_0c'}
+px_e: {display: 'p_{x,\text{e}}', unit: 'n_0m_\text{e}c'}
+py_e: {display: 'p_{y,\text{e}}', unit: 'n_0m_\text{e}c'}
+pz_e: {display: 'p_{z,\text{e}}', unit: 'n_0m_\text{e}c'}
+txx_e: {display: 'T_{xx,\text{e}}', unit: 'n_0m_\text{e}c^2'}
+tyy_e: {display: 'T_{yy,\text{e}}', unit: 'n_0m_\text{e}c^2'}
+tzz_e: {display: 'T_{zz,\text{e}}', unit: 'n_0m_\text{e}c^2'}
+txy_e: {display: 'T_{xy,\text{e}}', unit: 'n_0m_\text{e}c^2'}
+tyz_e: {display: 'T_{yz,\text{e}}', unit: 'n_0m_\text{e}c^2'}
+tzx_e: {display: 'T_{zx,\text{e}}', unit: 'n_0m_\text{e}c^2'}
 
 # ions
-rho_i: {display: '\rho_\text{i}', unit: 'e n_0'}
-jx_i: {display: 'j_{x,\text{i}}', unit: 'e n_0 c'}
-jy_i: {display: 'j_{y,\text{i}}', unit: 'e n_0 c'}
-jz_i: {display: 'j_{z,\text{i}}', unit: 'e n_0 c'}
-px_i: {display: 'p_{x,\text{i}}', unit: 'n_0 m_\text{e} c'}
-py_i: {display: 'p_{y,\text{i}}', unit: 'n_0 m_\text{e} c'}
-pz_i: {display: 'p_{z,\text{i}}', unit: 'n_0 m_\text{e} c'}
-txx_i: {display: 'T_{xx,\text{i}}', unit: 'n_0 m_\text{e} c^2'}
-tyy_i: {display: 'T_{yy,\text{i}}', unit: 'n_0 m_\text{e} c^2'}
-tzz_i: {display: 'T_{zz,\text{i}}', unit: 'n_0 m_\text{e} c^2'}
-txy_i: {display: 'T_{xy,\text{i}}', unit: 'n_0 m_\text{e} c^2'}
-tyz_i: {display: 'T_{yz,\text{i}}', unit: 'n_0 m_\text{e} c^2'}
-tzx_i: {display: 'T_{zx,\text{i}}', unit: 'n_0 m_\text{e} c^2'}
+rho_i: {display: '\rho_\text{i}', unit: 'en_0'}
+jx_i: {display: 'j_{x,\text{i}}', unit: 'en_0c'}
+jy_i: {display: 'j_{y,\text{i}}', unit: 'en_0c'}
+jz_i: {display: 'j_{z,\text{i}}', unit: 'en_0c'}
+px_i: {display: 'p_{x,\text{i}}', unit: 'n_0m_\text{e}c'}
+py_i: {display: 'p_{y,\text{i}}', unit: 'n_0m_\text{e}c'}
+pz_i: {display: 'p_{z,\text{i}}', unit: 'n_0m_\text{e}c'}
+txx_i: {display: 'T_{xx,\text{i}}', unit: 'n_0m_\text{e}c^2'}
+tyy_i: {display: 'T_{yy,\text{i}}', unit: 'n_0m_\text{e}c^2'}
+tzz_i: {display: 'T_{zz,\text{i}}', unit: 'n_0m_\text{e}c^2'}
+txy_i: {display: 'T_{xy,\text{i}}', unit: 'n_0m_\text{e}c^2'}
+tyz_i: {display: 'T_{yz,\text{i}}', unit: 'n_0m_\text{e}c^2'}
+tzx_i: {display: 'T_{zx,\text{i}}', unit: 'n_0m_\text{e}c^2'}
 
 # Bulk proper velocities u_a = p_a/(n*m), with n = rho/q; electrons -> q=-1, m=1
 # (ions would need m_i, which the moments don't record)
@@ -64,64 +64,64 @@ uz_e:
 # electrons -> q=-1:
 Txx_e:
   display: 'T_{xx,\text{e}}'
-  unit: 'm_\text{e} c^2 / k_\text{B}'
+  unit: 'm_\text{e}c^2/k_\text{B}'
   pipeline:
     - --derive Txx_e=(px_e*jx_e/rho_e-txx_e)/rho_e
 Tyy_e:
   display: 'T_{yy,\text{e}}'
-  unit: 'm_\text{e} c^2 / k_\text{B}'
+  unit: 'm_\text{e}c^2/k_\text{B}'
   pipeline:
     - --derive Tyy_e=(py_e*jy_e/rho_e-tyy_e)/rho_e
 Tzz_e:
   display: 'T_{zz,\text{e}}'
-  unit: 'm_\text{e} c^2 / k_\text{B}'
+  unit: 'm_\text{e}c^2/k_\text{B}'
   pipeline:
     - --derive Tzz_e=(pz_e*jz_e/rho_e-tzz_e)/rho_e
 Txy_e:
   display: 'T_{xy,\text{e}}'
-  unit: 'm_\text{e} c^2 / k_\text{B}'
+  unit: 'm_\text{e}c^2/k_\text{B}'
   pipeline:
     - --derive Txy_e=(px_e*jy_e/rho_e-txy_e)/rho_e
 Tyz_e:
   display: 'T_{yz,\text{e}}'
-  unit: 'm_\text{e} c^2 / k_\text{B}'
+  unit: 'm_\text{e}c^2/k_\text{B}'
   pipeline:
     - --derive Tyz_e=(py_e*jz_e/rho_e-tyz_e)/rho_e
 Tzx_e:
   display: 'T_{zx,\text{e}}'
-  unit: 'm_\text{e} c^2 / k_\text{B}'
+  unit: 'm_\text{e}c^2/k_\text{B}'
   pipeline:
     - --derive Tzx_e=(pz_e*jx_e/rho_e-tzx_e)/rho_e
 
 # ions -> q=+1:
 Txx_i:
   display: 'T_{xx,\text{i}}'
-  unit: 'm_\text{e} c^2 / k_\text{B}'
+  unit: 'm_\text{e}c^2/k_\text{B}'
   pipeline:
     - --derive Txx_i=(txx_i-px_i*jx_i/rho_i)/rho_i
 Tyy_i:
   display: 'T_{yy,\text{i}}'
-  unit: 'm_\text{e} c^2 / k_\text{B}'
+  unit: 'm_\text{e}c^2/k_\text{B}'
   pipeline:
     - --derive Tyy_i=(tyy_i-py_i*jy_i/rho_i)/rho_i
 Tzz_i:
   display: 'T_{zz,\text{i}}'
-  unit: 'm_\text{e} c^2 / k_\text{B}'
+  unit: 'm_\text{e}c^2/k_\text{B}'
   pipeline:
     - --derive Tzz_i=(tzz_i-pz_i*jz_i/rho_i)/rho_i
 Txy_i:
   display: 'T_{xy,\text{i}}'
-  unit: 'm_\text{e} c^2 / k_\text{B}'
+  unit: 'm_\text{e}c^2/k_\text{B}'
   pipeline:
     - --derive Txy_i=(txy_i-px_i*jy_i/rho_i)/rho_i
 Tyz_i:
   display: 'T_{yz,\text{i}}'
-  unit: 'm_\text{e} c^2 / k_\text{B}'
+  unit: 'm_\text{e}c^2/k_\text{B}'
   pipeline:
     - --derive Tyz_i=(tyz_i-py_i*jz_i/rho_i)/rho_i
 Tzx_i:
   display: 'T_{zx,\text{i}}'
-  unit: 'm_\text{e} c^2 / k_\text{B}'
+  unit: 'm_\text{e}c^2/k_\text{B}'
   pipeline:
     - --derive Tzx_i=(tzx_i-pz_i*jx_i/rho_i)/rho_i
 
@@ -130,7 +130,7 @@ Tzx_i:
 #     T_perp = (tr T - T_par)/2
 Tpar_e:
   display: 'T_{\parallel,\text{e}}'
-  unit: 'm_\text{e} c^2 / k_\text{B}'
+  unit: 'm_\text{e}c^2/k_\text{B}'
   pipeline:
     - --derive bx=pfd::hx_cc
     - --derive by=pfd::hy_cc
@@ -138,12 +138,12 @@ Tpar_e:
     - --derive Tpar_e=(bx^2*Txx_e+by^2*Tyy_e+bz^2*Tzz_e+2*bx*by*Txy_e+2*by*bz*Tyz_e+2*bz*bx*Tzx_e)/(bx^2+by^2+bz^2)
 Tperp_e:
   display: 'T_{\perp,\text{e}}'
-  unit: 'm_\text{e} c^2 / k_\text{B}'
+  unit: 'm_\text{e}c^2/k_\text{B}'
   pipeline:
     - --derive Tperp_e=(Txx_e+Tyy_e+Tzz_e-Tpar_e)/2
 Tpar_i:
   display: 'T_{\parallel,\text{i}}'
-  unit: 'm_\text{e} c^2 / k_\text{B}'
+  unit: 'm_\text{e}c^2/k_\text{B}'
   pipeline:
     - --derive bx=pfd::hx_cc
     - --derive by=pfd::hy_cc
@@ -151,6 +151,6 @@ Tpar_i:
     - --derive Tpar_i=(bx^2*Txx_i+by^2*Tyy_i+bz^2*Tzz_i+2*bx*by*Txy_i+2*by*bz*Tyz_i+2*bz*bx*Tzx_i)/(bx^2+by^2+bz^2)
 Tperp_i:
   display: 'T_{\perp,\text{i}}'
-  unit: 'm_\text{e} c^2 / k_\text{B}'
+  unit: 'm_\text{e}c^2/k_\text{B}'
   pipeline:
     - --derive Tperp_i=(Txx_i+Tyy_i+Tzz_i-Tpar_i)/2

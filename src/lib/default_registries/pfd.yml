@@ -1,12 +1,12 @@
-ex_ec: {display: 'E_x', unit: 'm_\text{e} c \omega_\text{pe} / e'}
-ey_ec: {display: 'E_y', unit: 'm_\text{e} c \omega_\text{pe} / e'}
-ez_ec: {display: 'E_z', unit: 'm_\text{e} c \omega_\text{pe} / e'}
-hx_fc: {display: 'B_x', unit: 'm_\text{e} \omega_\text{pe} / e'}
-hy_fc: {display: 'B_y', unit: 'm_\text{e} \omega_\text{pe} / e'}
-hz_fc: {display: 'B_z', unit: 'm_\text{e} \omega_\text{pe} / e'}
-jx_ec: {display: 'j_x', unit: 'e n_0 c'}
-jy_ec: {display: 'j_y', unit: 'e n_0 c'}
-jz_ec: {display: 'j_z', unit: 'e n_0 c'}
+ex_ec: {display: 'E_x', unit: 'm_\text{e}c\,\omega_\text{pe}/e'}
+ey_ec: {display: 'E_y', unit: 'm_\text{e}c\,\omega_\text{pe}/e'}
+ez_ec: {display: 'E_z', unit: 'm_\text{e}c\,\omega_\text{pe}/e'}
+hx_fc: {display: 'B_x', unit: 'm_\text{e}\omega_\text{pe}/e'}
+hy_fc: {display: 'B_y', unit: 'm_\text{e}\omega_\text{pe}/e'}
+hz_fc: {display: 'B_z', unit: 'm_\text{e}\omega_\text{pe}/e'}
+jx_ec: {display: 'j_x', unit: 'en_0c'}
+jy_ec: {display: 'j_y', unit: 'en_0c'}
+jz_ec: {display: 'j_z', unit: 'en_0c'}
 
 # B averaged onto cell centers, where pfd_moments lives
 hx_cc:
@@ -107,7 +107,7 @@ hhat2_yz:
 
 div_h_cc_xyz:
   display: '\nabla\cdot \vec B'
-  unit: 'm_\text{e} \omega_\text{pe}^2 / e c'
+  unit: 'm_\text{e}\omega_\text{pe}^2/ec'
   pipeline:
     - --copy dhx=hx_fc
     - --idx y=:-1 z=:-1
@@ -122,7 +122,7 @@ div_h_cc_xyz:
 
 div_h_cc_yz:
   display: '\nabla\cdot \vec B'
-  unit: 'm_\text{e} \omega_\text{pe}^2 / e c'
+  unit: 'm_\text{e}\omega_\text{pe}^2/ec'
   pipeline:
     - --copy dhy=hy_fc
     - --idx z=:-1
