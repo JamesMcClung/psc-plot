@@ -60,3 +60,19 @@ def test_cbar_offset_moves_below_bar():
     fig = make_plot("pfd hx_fc -i t=-1 --add 1000 -v y z".split())
     _, bottom = _texts(_cbar(fig)[0])
     assert "1000" in bottom.get_text() or "10^{3}" in bottom.get_text()
+
+
+def _offset_text(lower: float, upper: float) -> str:
+    from lib.plotting.panel import ColorbarText
+    from lib.plotting.tick_plan import AxisSpec, plan_ticks
+    from lib.scale import LinearScale
+
+    plan = plan_ticks(AxisSpec(LinearScale(), lower, upper, 200.0, False, (False, False), lambda t: (6.0 * len(t), 10.0)))
+    texts = ColorbarText(None, Text(), Text())
+    texts.update_bottom(plan)
+    return texts.bottom.get_text()
+
+
+def test_cbar_offset_keeps_its_fraction():
+    assert _offset_text(1200.21, 1200.29) == "$+1200.2$"
+    assert _offset_text(123456.21, 123456.29) == "$+123456.2$"

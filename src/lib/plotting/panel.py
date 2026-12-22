@@ -79,7 +79,8 @@ class ColorbarText:
         """The multiplier and offset `plan` factored out of the tick labels."""
         offset = plan.offset
         multiplier = f"$\\times 10^{{{plan.exponent}}}$" if plan.exponent else ""
-        shift = f"${'+' if offset > 0 else ''}{float_to_latex_str(offset, '.4g')}$" if offset else ""
+        # In full, since the labels are counted from it; 12 significant digits drop only float noise like 123456.20000000001.
+        shift = f"${'+' if offset > 0 else ''}{float_to_latex_str(offset, '.12g')}$" if offset else ""
         self.bottom.set_text(" ".join(part for part in [multiplier, shift] if part))
 
 
