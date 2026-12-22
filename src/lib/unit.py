@@ -5,16 +5,13 @@ from __future__ import annotations
 import re
 from collections.abc import Iterable
 from fractions import Fraction
+from typing import NoReturn
 
 from lib.latex import Latex
 
 
 class UnitParseError(ValueError):
     pass
-
-
-# an atom, then optionally `^d` or `^{n}`, with `n` an integer, decimal or fraction
-_TOKEN = re.compile(r"(?P<atom>[^^]+)(?:\^(?:(?P<digit>\d)|\{(?P<braced>-?\d+(?:\.\d+)?|-?\d+/\d+)\}))?")
 
 
 class Unit:
@@ -34,33 +31,8 @@ class Unit:
 
     @classmethod
     def parse(cls, text: str) -> Unit:
-        """Parse space-separated LaTeX atoms, e.g. `m_\\text{e} c^2 / e`. Empty is unknown; `1` is dimensionless."""
-        tokens = text.split()
-        if not tokens:
-            return UNKNOWN
-        if tokens.count("/") > 1:
-            raise UnitParseError(f"at most one '/' is allowed in unit {text!r}")
-        factors, sign = [], 1
-        for token in tokens:
-            if token == "/":
-                sign = -1
-                continue
-            if token == "1":
-                continue
-            match = _TOKEN.fullmatch(token)
-            if not match:
-                raise UnitParseError(f"can't parse {token!r} in unit {text!r}; expected an atom with an optional ^d or ^{{n}}")
-            if not _braces_balanced(match["atom"]):
-                # e.g. `\text{km s}`, split at its space: reordering the halves would break the LaTeX
-                raise UnitParseError(f"unbalanced braces in {token!r} in unit {text!r}; atoms can't contain spaces")
-            try:
-                exponent = Fraction(match["digit"] or match["braced"] or 1)
-            except ZeroDivisionError:
-                raise UnitParseError(f"zero denominator in {token!r} in unit {text!r}")
-            factors.append((match["atom"], sign * exponent))
-        if tokens[-1] == "/":
-            raise UnitParseError(f"nothing follows '/' in unit {text!r}")
-        return cls(factors)
+        """Parse LaTeX math, e.g. `m_\\text{e} c^2 / e`. Empty is unknown; `1` is dimensionless. See `_UnitParser`."""
+        return _UnitParser(text).parse()
 
     @property
     def is_known(self) -> bool:
@@ -120,13 +92,128 @@ class Unit:
         return f"Unit({str(self)!r})"
 
 
-def _braces_balanced(latex: str) -> bool:
-    depth = 0
-    for char in latex:
-        depth += (char == "{") - (char == "}")
-        if depth < 0:
-            return False
-    return depth == 0
+# a number in `^{…}`: an integer, decimal or fraction
+_EXPONENT = re.compile(r"-?\d+(?:\.\d+)?|-?\d+/\d+")
+# control symbols that only space out a product, as `to_latex` does with `\,`
+_SPACES = {",", ";", ":", "!", " "}
+
+
+class _UnitParser:
+    """Reads a unit as LaTeX math reads a product: juxtaposed atoms, so `m_ec^2` is `m_e c^2` and `km` is `k m`.
+
+    An atom is a letter, a command with the braced groups directly after it (`\\omega`, `\\text{km}`; a space before
+    a group ends the command, since its arity is unknown), or a braced group (`{km}`, one multi-char atom). Atoms are
+    kept verbatim, with their subscript (`_e`, `_{xy}`, `_\\text{e}`) but not their exponent (`^2`, `^{-1}`, `^{1/3}`,
+    `^{0.5}`), either of which may come first. Whitespace and the spacing commands `\\,` `\\;` `\\:` `\\!` `\\ `
+    separate factors; a standalone `1` is no factor at all; everything after one optional `/` is the denominator."""
+
+    def __init__(self, text: str):
+        self.text = text
+        self.pos = 0
+
+    def parse(self) -> Unit:
+        if not self.text.strip():
+            return UNKNOWN
+        factors, sign = [], 1
+        while self._skip_spaces():
+            char = self.text[self.pos]
+            if char == "/":
+                if sign == -1:
+                    self._fail("at most one '/' is allowed")
+                self.pos += 1
+                sign = -1
+                if not self._skip_spaces():
+                    self._fail("nothing follows '/'")
+            elif char == "1" and not self.text[self.pos + 1 : self.pos + 2].isdigit():
+                self.pos += 1
+            else:
+                atom, exponent = self._factor()
+                factors.append((atom, sign * exponent))
+        return Unit(factors)
+
+    def _factor(self) -> tuple[str, Fraction]:
+        atom, subscript, exponent = self._atom(), None, None
+        while self._skip_spaces() and self.text[self.pos] in "_^":
+            script = self.text[self.pos]
+            if (subscript if script == "_" else exponent) is not None:
+                self._fail(f"a second {script!r}")
+            self.pos += 1
+            if not self._skip_spaces():
+                self._fail(f"nothing follows {script!r}")
+            if script == "_":
+                subscript = self._script_argument()
+            else:
+                exponent = self._exponent()
+        return atom + ("" if subscript is None else "_" + subscript), Fraction(1) if exponent is None else exponent
+
+    def _atom(self) -> str:
+        char = self.text[self.pos]
+        if char.isalpha():
+            self.pos += 1
+            return char
+        if char == "\\":
+            return self._command()
+        if char == "{":
+            return self._group()
+        self._fail(f"expected an atom, not {char!r}")
+
+    def _script_argument(self) -> str:
+        char = self.text[self.pos]
+        if char.isalnum():
+            self.pos += 1
+            return char
+        return self._atom()
+
+    def _exponent(self) -> Fraction:
+        start = self.pos
+        if self.text[self.pos].isdigit():
+            self.pos += 1
+            return Fraction(self.text[start])
+        if self.text[self.pos] != "{":
+            self._fail("expected ^d or ^{n}")
+        number = self._group()[1:-1].strip()
+        if not _EXPONENT.fullmatch(number):
+            self._fail(f"exponent {number!r} isn't an integer, decimal or fraction", start)
+        try:
+            return Fraction(number)
+        except ZeroDivisionError:
+            self._fail("zero denominator", start)
+
+    def _command(self) -> str:
+        start = self.pos
+        self.pos += 1
+        while self.pos < len(self.text) and self.text[self.pos].isalpha():
+            self.pos += 1
+        if self.pos == start + 1:
+            self._fail("expected a command name after '\\'")
+        while self.pos < len(self.text) and self.text[self.pos] == "{":
+            self._group()
+        return self.text[start : self.pos]
+
+    def _group(self) -> str:
+        """A balanced `{…}`, braces included."""
+        start, depth = self.pos, 0
+        while self.pos < len(self.text):
+            depth += {"{": 1, "}": -1}.get(self.text[self.pos], 0)
+            self.pos += 1
+            if depth == 0:
+                return self.text[start : self.pos]
+        self._fail("unclosed '{'", start)
+
+    def _skip_spaces(self) -> bool:
+        """Skip whitespace and spacing commands; whether anything is left."""
+        while self.pos < len(self.text):
+            if self.text[self.pos].isspace():
+                self.pos += 1
+            elif self.text[self.pos] == "\\" and self.text[self.pos + 1 : self.pos + 2] in _SPACES:
+                self.pos += 2
+            else:
+                return True
+        return False
+
+    def _fail(self, problem: str, pos: int | None = None) -> NoReturn:
+        pos = self.pos if pos is None else pos
+        raise UnitParseError(f"{problem} at position {pos} in unit {self.text!r}")
 
 
 def _factor_latex(atom: str, exponent: Fraction) -> str:

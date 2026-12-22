@@ -39,7 +39,7 @@ def test_absent_unit_is_unknown_and_one_is_dimensionless(tmp_path):
     assert registry.lookup("pfd", "b").unit == DIMENSIONLESS
 
 
-@pytest.mark.parametrize("unit", ["c^{2}x", "a / b / c"])
+@pytest.mark.parametrize("unit", ["c^{x}", "a / b / c"])
 def test_malformed_unit_is_a_registry_error(tmp_path, unit):
     config = write_registry(tmp_path, {"pfd": f"a: {{display: 'a', unit: '{unit}'}}\n"})
     with pytest.raises(RegistryError, match=r"pfd\.yml: a: 'unit'"):

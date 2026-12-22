@@ -29,7 +29,33 @@ def test_one_is_dimensionless_and_empty_is_unknown():
     assert UNKNOWN != DIMENSIONLESS
 
 
-@pytest.mark.parametrize("text", ["c^{2}x", "a / b / c", "^2", "c^{1.5/2}", "c^{x}", "/", "c^", "x^{1/0}", "\\text{km s}", "a}{b"])
+def test_juxtaposed_atoms_are_a_product():
+    assert Unit.parse("m_ec^2/e") == Unit.parse("m_e c^2 / e")
+    assert Unit.parse("km") == Unit.parse("k m")
+    assert Unit.parse("c^{2}x") == Unit.parse("c^2 x")
+    assert Unit.parse(f"{W}{D}") == Unit.parse(f"{W} {D}")
+
+
+def test_braced_groups_and_command_arguments_are_one_atom():
+    assert Unit.parse("{km}^2 / s").to_latex().latex == "{km}^{2}/s"
+    assert Unit.parse("{km}") != Unit.parse("k m")
+    assert Unit.parse("\\text{km s}^{-1}").to_latex().latex == "\\text{km s}^{-1}"
+    # a space ends the command: its arity is unknown
+    assert Unit.parse("\\omega {ab}") == Unit.parse("\\omega") * Unit.parse("{ab}")
+
+
+def test_subscript_and_exponent_in_either_order():
+    assert Unit.parse("x^2_e") == Unit.parse("x_e^2") == Unit.parse("x_e x_e")
+    assert Unit.parse("n_{xy} n _ \\text{e}") == Unit.parse("n_{xy} n_\\text{e}")
+
+
+def test_rendering_parses_back():
+    for text in [E, f"{D}^{{-2/3}} c^{{1/2}}", "1 / x", "{km}^2"]:
+        unit = Unit.parse(text)
+        assert Unit.parse(unit.to_latex().latex) == unit
+
+
+@pytest.mark.parametrize("text", ["a / b / c", "^2", "c^{1.5/2}", "c^{x}", "/", "c^", "x^{1/0}", "a}{b", "{ab", "x_1_2", "x^2^3", "2", "10", "1^2", "\\", "c^x"])
 def test_malformed_raises(text):
     with pytest.raises(UnitParseError):
         Unit.parse(text)

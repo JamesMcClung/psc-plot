@@ -39,7 +39,9 @@ _UNIT_FORMAT = "[var_key=]unit"
     dest="adaptors",
     flags="--unit",
     metavar=_UNIT_FORMAT,
-    help=("Set the given quantity's unit: space-separated LaTeX atoms, each optionally raised (^2, ^{-1}, ^{1/3}), with one optional lone / before the denominator's atoms, e.g. 'm_\\text{e} c^2 / e'. 1 is dimensionless; an empty unit is unknown. The name may be the active variable (default) or a variable key."),
+    help=(
+        "Set the given quantity's unit: a product of LaTeX atoms as math mode reads it (km is k m; {km} or \\text{km} is one atom), each optionally raised (^2, ^{-1}, ^{1/3}), with one optional / before the denominator's atoms, e.g. 'm_\\text{e} c^2 / e'. 1 is dimensionless; an empty unit is unknown. The name may be the active variable (default) or a variable key."
+    ),
 )
 def parse_unit(arg: str) -> SetUnit:
     key, text = None, arg
