@@ -62,9 +62,8 @@ def measure_panel(panel: Panel, renderer: RendererBase, dpi: float) -> PanelDeco
     tights = [tight for ax in panel.axes if (tight := _tight_bbox(ax, renderer))]
     tight = Bbox.union([box, *tights])
 
-    cartesian = [ax for ax in panel.axes if ax.name != "polar"]
-    min_width = max((two_label_length(ax.xaxis, renderer) for ax in cartesian), default=0.0) / dpi
-    min_height = max((two_label_length(ax.yaxis, renderer) for ax in cartesian), default=0.0) / dpi
+    min_width = max((labels.needed_length_inches() for axis, labels in panel.tick_labels.items() if axis is axis.axes.xaxis), default=0.0)
+    min_height = max((labels.needed_length_inches() for axis, labels in panel.tick_labels.items() if axis is axis.axes.yaxis), default=0.0)
 
     return PanelDecorations(_overhang(tight, box, dpi), [measure_colorbar(colorbar.cbar, renderer, dpi) for colorbar in panel.colorbars], (min_width, min_height))
 

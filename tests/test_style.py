@@ -1,6 +1,6 @@
 """All text but tick labels is 1.5x matplotlib's default size; legend text 1.25x; colorbar multipliers tick-sized."""
 
-from conftest import make_plot
+from conftest import make_initialized_plot, make_plot
 from matplotlib.text import Text
 
 TITLE = 18.0  # 1.5 x "large" (12pt)
@@ -9,12 +9,15 @@ LEGEND = 12.5  # 1.25 x "medium" (10pt)
 TICK = 10.0
 
 
-def _tick_labels(fig) -> list[Text]:
-    return [label for ax in fig.axes for axis in (ax.xaxis, ax.yaxis) for label in axis.get_ticklabels()]
+def _tick_labels(plot) -> list[Text]:
+    """The planner's labels on the plot axes, and matplotlib's on the colorbars."""
+    planned = [label for panel in plot.grid.panels.values() for labels in panel.tick_labels.values() for label in labels.texts]
+    return planned + [label for panel in plot.grid.panels.values() for colorbar in panel.colorbars for label in colorbar.cbar.long_axis.get_ticklabels()]
 
 
 def test_image_text_scaled():
-    fig = make_plot("pfd hx_fc -i t=-1 -v y z".split())
+    plot = make_initialized_plot("pfd hx_fc -i t=-1 -v y z".split())
+    fig = plot.fig
     ax, cax = fig.axes
     assert ax.title.get_fontsize() == TITLE
     assert ax.xaxis.label.get_fontsize() == LABEL
@@ -22,7 +25,8 @@ def test_image_text_scaled():
     top, bottom = sorted(cax.texts, key=lambda text: -text.get_position()[1])  # the label above, the multiplier below
     assert top.get_fontsize() == LABEL
     assert bottom.get_fontsize() == TICK
-    assert all(label.get_fontsize() == TICK for label in _tick_labels(fig))
+    labels = _tick_labels(plot)
+    assert labels and all(label.get_fontsize() == TICK for label in labels)
 
 
 def test_suptitle_scaled():

@@ -120,6 +120,12 @@ def test_minor_ticks_get_inward_markers():
     assert len(ticks.artists[("left", True)].get_offsets()) > 0
 
 
-def test_linear_axis_has_no_minor_ticks():
+def test_linear_axis_minors_split_each_major_interval():
+    """Linear minors come 1, 3 or 9 to a major interval, so every interval between majors has a midpoint."""
     plot = _plot("pfd hx_fc -i t=-1 -v y")
-    assert not _minor_locs_within(plot.grid.panels[(1, 1)].axes[0].yaxis)
+    panel = plot.grid.panels[(1, 1)]
+    plan = panel.tick_labels[panel.axes[0].yaxis].plan
+    minors = _minor_locs_within(panel.axes[0].yaxis)
+    assert minors
+    for a, b in zip(plan.majors, plan.majors[1:]):
+        assert np.isclose(minors, (a + b) / 2).any(), (a, b)

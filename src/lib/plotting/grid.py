@@ -155,12 +155,15 @@ class Grid:
 
     def adjust_to_draw(self):
         """Steps that measure where things were drawn. The layout engine runs them after each of its passes."""
+        renderer = self.fig.canvas.get_renderer()
         for panel in self.panels.values():
-            panel.thin_crowded_ticks(self.fig.canvas.get_renderer())
+            panel.replan_ticks(renderer)
+        for panel in self.panels.values():
+            panel.thin_crowded_colorbar_ticks(renderer)
         self.fig.draw_without_rendering()
         renderer = self.fig.canvas.get_renderer()
         for panel in self.panels.values():
-            panel.tuck_tick_labels(renderer)
+            panel.tuck_colorbar_tick_labels(renderer)
         self.separate_junction_labels(renderer)
         for panel in self.panels.values():
             panel.update_cbar_bottom_texts()

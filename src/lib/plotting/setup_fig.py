@@ -68,21 +68,17 @@ def setup_panel_xy(ax: Axes, infos: list[PlotInfo2D]) -> Panel:
 
         raise Exception(f"the y-axis of {info} and least two other plots are mutually incompatible")
 
-    if right_ax:
-        for side_ax in (left_ax, right_ax):
-            color_y_axis_by_its_lines(side_ax)
-
     return panel
 
 
-def color_y_axis_by_its_lines(ax: Axes):
+def color_y_axis_by_its_lines(panel: Panel, ax: Axes):
     """Color a twinned y axis' label and tick labels like its lines, to say which lines it describes. Only when
-    they're all one color; otherwise the color would say nothing."""
+    they're all one color; otherwise the color would say nothing. Call once the panel has its tick labels."""
     colors = {to_hex(line.get_color()) for line in ax.lines}
     if len(colors) == 1:
         [color] = colors
         ax.yaxis.label.set_color(color)
-        ax.tick_params(axis="y", labelcolor=color)
+        panel.tick_labels[ax.yaxis].color = color
 
 
 def setup_panel_polar(ax: PolarAxes, infos: list[PolarMeshInfo]) -> Panel:
@@ -131,6 +127,10 @@ def setup_fig(plot_infos: list[PlotInfo], options: LayoutOptions) -> tuple[Figur
     grid.share_x_axes_vertically(options)
     grid.arrange_colorbars(options)
     for panel in grid.panels.values():
+        panel.add_tick_labels()
+        if len(panel.axes) > 1:  # twinned
+            for ax in panel.axes:
+                color_y_axis_by_its_lines(panel, ax)
         panel.add_inward_ticks()
     grid.update_labels()
     grid.update_bounds()

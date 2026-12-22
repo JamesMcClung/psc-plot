@@ -26,6 +26,7 @@ from lib.plotting.labeler import ColorbarLabeler, Labeler, SubjectLabeler, UnitL
 from lib.plotting.layout.colorbars import ColorbarAssignment, ColorKey
 from lib.plotting.plot_info import PlotInfo, PlotInfo2D, PlotInfoColor, PolarMeshInfo
 from lib.plotting.style import LEGEND_TEXT_SCALE, scaled_font_size
+from lib.plotting.tick_label_artists import AxisTickLabels
 from lib.plotting.ticks import ColorsBeneath, InwardTicks
 from lib.scale import LinearScale, Scale
 
@@ -121,9 +122,14 @@ class Panel:
     axes: list[Axes] = field(init=False, default_factory=list)
     """The panel's axes, main first, then any twin."""
     shared_x_below: Panel | None = field(init=False, default=None)
+    shared_x_above: Panel | None = field(init=False, default=None)
     shared_y_right: Panel | None = field(init=False, default=None)
     shared_y_left: Panel | None = field(init=False, default=None)
     inward_ticks: list[InwardTicks] = field(init=False, default_factory=list)
+    tick_labels: dict[Axis, AxisTickLabels] = field(init=False, default_factory=dict)
+    """Every cartesian plot axis' tick labels (not polar axes', nor colorbars')."""
+    _tick_plan_sources: dict[Axis, tuple[Panel, Axis]] = field(init=False, default_factory=dict)
+    """For an axis whose labels a shared neighbor shows, that panel and its axis: whose plan this one installs."""
 
     def update_data(self):
         for data_setter in self.data_setters:
@@ -295,20 +301,67 @@ class Panel:
 
         self.scales_per_axis[(ax, axis_id)] = new_scale
         set_scale(new_scale.to_axis_scale())
-        if axis_id != "r" and (minor_locator := new_scale.minor_locator()):
-            (ax.xaxis if axis_id == "x" else ax.yaxis).set_minor_locator(minor_locator)
 
-    def _tick_label_axes(self) -> list[Axis]:
-        """Every axis with tick labels to keep tidy: the plot area's (not polar) and the colorbars'."""
-        axes = [axis for ax in self.axes if ax.name != "polar" for axis in (ax.xaxis, ax.yaxis)]
-        return axes + [colorbar.cbar.long_axis for colorbar in self.colorbars]
+    def _x_stack_bottom(self) -> Panel:
+        bottom = self
+        while bottom.shared_x_below:
+            bottom = bottom.shared_x_below
+        return bottom
 
-    def thin_crowded_ticks(self, renderer: RendererBase):
-        for axis in self._tick_label_axes():
+    def _y_row_leftmost(self) -> Panel:
+        leftmost = self
+        while leftmost.shared_y_left:
+            leftmost = leftmost.shared_y_left
+        return leftmost
+
+    def add_tick_labels(self):
+        """Tick labels for each cartesian axis, planned by `replan_ticks`. Call once the axes are shared: a shared
+        axis' labels show on one panel only (the stack's bottom, the row's leftmost), and the others install its plan."""
+        main = self.axes[0]
+        if main.name == "polar":
+            return
+        # A y axis meets its neighbor's where panels stack (a twin's only if the neighbor has a twin too); an x axis where they sit side by side.
+        x_flush = (self.shared_y_left is not None, self.shared_y_right is not None)
+        bottom, leftmost = self._x_stack_bottom(), self._y_row_leftmost()
+        if bottom is self:
+            self.tick_labels[main.xaxis] = AxisTickLabels.for_axis(main.xaxis, scale=self.scales_per_axis[(main, "x")], side="bottom", flush=x_flush)
+        else:
+            source = bottom.axes[0]
+            self.tick_labels[main.xaxis] = AxisTickLabels.for_axis(main.xaxis, scale=bottom.scales_per_axis[(source, "x")], side="bottom", flush=x_flush, show_offset_text=False)
+            self.tick_labels[main.xaxis].show_labels = False
+            self._tick_plan_sources[main.xaxis] = (bottom, source.xaxis)
+
+        for i, ax in enumerate(self.axes):
+            y_flush = (self.shared_x_below is not None and len(self.shared_x_below.axes) > i, self.shared_x_above is not None and len(self.shared_x_above.axes) > i)
+            side = "left" if i == 0 else "right"
+            labels = AxisTickLabels.for_axis(ax.yaxis, scale=self.scales_per_axis[(ax, "y")], side=side, flush=y_flush, show_offset_text=leftmost is self or i > 0)
+            if i == 0 and leftmost is not self:
+                labels.show_labels = False
+                self._tick_plan_sources[ax.yaxis] = (leftmost, leftmost.axes[0].yaxis)
+            self.tick_labels[ax.yaxis] = labels
+
+    def replan_ticks(self, renderer: RendererBase):
+        """Plan every axis' ticks for the axes' current size, and install them. An axis sharing another's takes that
+        one's plan (planning it afresh, so the order panels are replanned in doesn't matter)."""
+        for axis, labels in self.tick_labels.items():
+            if source := self._tick_plan_sources.get(axis):
+                panel, source_axis = source
+                source_labels = panel.tick_labels[source_axis]
+                source_labels.replan(renderer)
+                labels.adopt_plan(source_labels)
+            else:
+                labels.replan(renderer)
+            labels.install()
+
+    def _colorbar_axes(self) -> list[Axis]:
+        return [colorbar.cbar.long_axis for colorbar in self.colorbars]
+
+    def thin_crowded_colorbar_ticks(self, renderer: RendererBase):
+        for axis in self._colorbar_axes():
             tick_labels.thin_crowded_ticks(axis, renderer)
 
-    def tuck_tick_labels(self, renderer: RendererBase):
-        for axis in self._tick_label_axes():
+    def tuck_colorbar_tick_labels(self, renderer: RendererBase):
+        for axis in self._colorbar_axes():
             tick_labels.tuck_tick_labels(axis, renderer)
 
     def add_inward_ticks(self):
@@ -364,9 +417,7 @@ class Panel:
         """Share this panel's y axis with the panel to its right, which `can_share_y_axis` must allow."""
         my_ax, right_ax = self.axes[0], right.axes[0]
         # In a row of several shared panels, the leftmost one's labeler speaks for all of them.
-        leftmost = self
-        while leftmost.shared_y_left:
-            leftmost = leftmost.shared_y_left
+        leftmost = self._y_row_leftmost()
         my_labeler = leftmost.y_labelers_per_axes[leftmost.axes[0]]
         right_labeler = right.y_labelers_per_axes[right_ax]
 
@@ -376,8 +427,6 @@ class Panel:
         # One axis, so one bounds setter, over both panels' data: two would each set it, the last one winning.
         # It moves rightward, like `share_x_axis`'s moves down, so the next share along the row finds it.
         right.bounds_setters_per_axis[(right_ax, "y")].infos.extend(self.bounds_setters_per_axis.pop((my_ax, "y")).infos)
-        right_ax.yaxis.set_tick_params(which="both", labelleft=False)
-        right_ax.yaxis.offsetText.set_visible(False)
         for info in right_labeler.unit_labeler.sources:
             my_labeler.add_source(info)
         # The right labeler stays in its tree, still absorbing its legend entries' subjects, but says nothing.
@@ -410,12 +459,9 @@ class Panel:
 
         my_ax.sharex(below_ax)
         self.shared_x_below = below
+        below.shared_x_above = self
         # One axis, so one bounds setter, over both panels' data: two would each set it, the last one winning.
         below.bounds_setters_per_axis[(below_ax, "x")].infos.extend(self.bounds_setters_per_axis.pop((my_ax, "x")).infos)
-        # Only strip the edge facing `below`. `label_outer` would go by the grid instead, and strip the bottom of
-        # every axes above the last row, even one whose neighbour below it didn't share.
-        my_ax.xaxis.set_tick_params(which="both", labelbottom=False, bottom=False)
-        my_ax.xaxis.offsetText.set_visible(False)
         below_labeler.sources.extend(my_labeler.sources)
 
         for panel in [self, below]:
