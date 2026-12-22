@@ -1,3 +1,4 @@
+import math
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 from typing import Literal, Self
@@ -79,6 +80,10 @@ class LogScale(Scale):
 
 LINEAR_THRESHOLD_ARG_FORMAT = "linear_threshold"
 
+SYMLOG_BASE = 10
+SYMLOG_C1_LINSCALE = (1 - 1 / SYMLOG_BASE) / math.log(SYMLOG_BASE)
+"""Makes matplotlib's symlog C¹: its linear piece then has the log piece's slope at the threshold, so `[-t, t]` always spans `2 / ln 10` decades."""
+
 
 @dataclass(frozen=True, unsafe_hash=True)
 class SymLogScale(Scale):
@@ -87,11 +92,11 @@ class SymLogScale(Scale):
 
     def to_axis_scale(self) -> AxisScaleArg:
         linthresh = self.linear_threshold  # or self._choose_linear_threshold(data)
-        return SymmetricalLogScale(None, linthresh=linthresh)
+        return SymmetricalLogScale(None, base=SYMLOG_BASE, linthresh=linthresh, linscale=SYMLOG_C1_LINSCALE)
 
     def to_color_norm(self) -> ColorNormArg:
         linthresh = self.linear_threshold  # or self._choose_linear_threshold(data)
-        return SymLogNorm(linthresh)
+        return SymLogNorm(linthresh, linscale=SYMLOG_C1_LINSCALE, base=SYMLOG_BASE)
 
     def minor_locator(self) -> Locator | None:
         return SymmetricalLogLocator(base=10, linthresh=self.linear_threshold, subs=np.arange(2, 10))
