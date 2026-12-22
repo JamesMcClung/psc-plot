@@ -1,0 +1,163 @@
+"""Renders a `TickPlan` on a matplotlib axis: fixed tick locators, matplotlib's own labels off, and our own `Text`s (placed by the plan, tucked and on rows) in their place.
+
+The texts are added to the axes, so they count in its tight bbox. Each sits at its tick's data position and is shifted by a `ScaledTranslation` in inches, so a later resize of the axes can't misplace the tuck or the pad."""
+
+from dataclasses import dataclass, field
+from typing import Literal
+
+from matplotlib import pyplot as plt
+from matplotlib.axis import Axis
+from matplotlib.font_manager import FontProperties
+from matplotlib.text import Text
+from matplotlib.ticker import FixedLocator, NullFormatter
+from matplotlib.transforms import ScaledTranslation
+
+from lib.plotting.tick_plan import TICK_LABEL_MIN_GAP, AxisSpec, TickPlan, axis_position, plan_ticks
+from lib.scale import Scale
+
+Side = Literal["left", "right", "bottom", "top"]
+
+_OFFSET_TEXT_PAD = 2.0
+"""Points between the axes (or the labels) and the offset text."""
+_ALIGNMENT: dict[str, tuple[str, str]] = {"bottom": ("center", "top"), "top": ("center", "bottom"), "left": ("right", "center"), "right": ("left", "center")}
+
+
+@dataclass
+class AxisTickLabels:
+    axis: Axis
+    scale: Scale
+    """The panel's resolved scale for this axis."""
+    side: Side
+    flush: tuple[bool, bool]
+    pinned_exponent: int | None
+    offset_text: Text
+    show_offset_text: bool = True
+    show_labels: bool = True
+    color: str | None = None
+    plan: TickPlan | None = None
+    texts: list[Text] = field(default_factory=list)
+    _spec: AxisSpec | None = None
+    _measured: dict[str, tuple[float, float]] = field(default_factory=dict)
+    _probe: Text | None = None
+
+    @classmethod
+    def for_axis(cls, axis: Axis, *, scale: Scale, side: Side, flush: tuple[bool, bool] = (False, False), pinned_exponent: int | None = None, show_offset_text: bool = True) -> "AxisTickLabels":
+        offset_text = Text(text="", clip_on=False)
+        axis.axes.add_artist(offset_text)
+        return cls(axis, scale, side, flush, pinned_exponent, offset_text, show_offset_text)
+
+    @property
+    def _horizontal(self) -> bool:
+        return self.axis is self.axis.axes.xaxis
+
+    @property
+    def _rc(self) -> str:
+        return "x" if self._horizontal else "y"
+
+    def _font(self) -> FontProperties:
+        return FontProperties(size=plt.rcParams[f"{self._rc}tick.labelsize"])
+
+    def _color(self) -> str:
+        if self.color is not None:
+            return self.color
+        color = plt.rcParams[f"{self._rc}tick.labelcolor"]
+        return plt.rcParams[f"{self._rc}tick.color"] if color == "inherit" else color
+
+    def _measure(self, renderer) -> "callable":
+        fig = self.axis.axes.figure
+        if self._probe is None:
+            self._probe = Text(fontproperties=self._font())
+            self._probe.set_figure(fig)  # not added to the figure, so never drawn
+        points_per_pixel = 72 / fig.dpi
+
+        def measure(text: str) -> tuple[float, float]:
+            if text not in self._measured:
+                self._probe.set_text(text)
+                box = self._probe.get_window_extent(renderer)
+                self._measured[text] = (box.width * points_per_pixel, box.height * points_per_pixel)
+            return self._measured[text]
+
+        return measure
+
+    def replan(self, renderer) -> None:
+        ax = self.axis.axes
+        fig = ax.figure
+        box = ax.get_window_extent(renderer)
+        lower, upper = sorted(self.axis.get_view_interval())
+        self._spec = AxisSpec(
+            scale=self.scale,
+            lower=float(lower),
+            upper=float(upper),
+            length=(box.width if self._horizontal else box.height) * 72 / fig.dpi,
+            horizontal=self._horizontal,
+            flush=self.flush,
+            measure=self._measure(renderer),
+            pinned_exponent=self.pinned_exponent,
+        )
+        self.plan = plan_ticks(self._spec)
+
+    def install(self) -> None:
+        if self.plan is None or self._spec is None:
+            raise RuntimeError("replan() must run before install()")
+        plan, spec = self.plan, self._spec
+        ax = self.axis.axes
+        fig = ax.figure
+        self.axis.set_major_locator(FixedLocator([*plan.majors, *plan.boundaries]))
+        self.axis.set_minor_locator(FixedLocator(plan.minors))
+        self.axis.set_major_formatter(NullFormatter())
+        self.axis.set_minor_formatter(NullFormatter())
+        self.axis.set_tick_params(which="both", label1On=False, label2On=False)
+        self.axis.offsetText.set_visible(False)
+
+        for text in self.texts:
+            text.remove()
+        self.texts = []
+
+        pad = plt.rcParams[f"{self._rc}tick.major.pad"]
+        row_height = max((spec.measure(label.text)[1] for label in plan.labels), default=0.0) + TICK_LABEL_MIN_GAP
+        inverted = self.axis.get_inverted()
+        ha, va = _ALIGNMENT[self.side]
+        if self._horizontal:
+            base = ax.get_xaxis_transform()
+            edge = 0.0 if self.side == "bottom" else 1.0
+        else:
+            base = ax.get_yaxis_transform()
+            edge = 0.0 if self.side == "left" else 1.0
+        away = -1.0 if self.side in ("bottom", "left") else 1.0
+        if self.show_labels:
+            for label in plan.labels:
+                along = (label.center - axis_position(spec, label.value)) / 72 * (-1.0 if inverted else 1.0)
+                out = away * (pad + label.row * row_height) / 72
+                shift = ScaledTranslation(along, out, fig.dpi_scale_trans) if self._horizontal else ScaledTranslation(out, along, fig.dpi_scale_trans)
+                position = (label.value, edge) if self._horizontal else (edge, label.value)
+                text = Text(*position, label.text, ha=ha, va=va, color=self._color(), fontproperties=self._font(), clip_on=False, transform=base + shift)
+                ax.add_artist(text)
+                self.texts.append(text)
+        self._place_offset_text(pad, row_height)
+
+    def _place_offset_text(self, pad: float, row_height: float) -> None:
+        ax = self.axis.axes
+        fig = ax.figure
+        assert self.plan is not None
+        text = self.offset_text
+        visible = self.show_offset_text and bool(self.plan.offset_text)
+        text.set_text(self.plan.offset_text if visible else "")
+        text.set_fontproperties(self._font())
+        text.set_color(self._color())
+        if self._horizontal:
+            rows = 1 + max((label.row for label in self.plan.labels), default=0) if self.show_labels else 0
+            below = self.side == "bottom"
+            gap = ((pad + rows * row_height) if rows else _OFFSET_TEXT_PAD) / 72
+            text.set_transform(ax.transAxes + ScaledTranslation(0, -gap if below else gap, fig.dpi_scale_trans))
+            text.set_position((1.0, 0.0 if below else 1.0))
+            text.set_ha("right")
+            text.set_va("top" if below else "bottom")
+        else:
+            text.set_transform(ax.transAxes + ScaledTranslation(0, _OFFSET_TEXT_PAD / 72, fig.dpi_scale_trans))
+            left = self.side == "left"
+            text.set_position((0.0 if left else 1.0, 1.0))
+            text.set_ha("left" if left else "right")
+            text.set_va("bottom")
+
+    def needed_length_inches(self) -> float:
+        return self.plan.needed_length / 72 if self.plan else 0.0
