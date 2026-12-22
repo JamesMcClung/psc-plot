@@ -181,5 +181,14 @@ class AxisTickLabels:
             text.set_ha("left" if left else "right")
             text.set_va("bottom")
 
+    def extent_from_spine(self, renderer) -> float | None:
+        """How far, in points, the drawn labels reach from the axes' edge (pad and rows included), or `None` if there are none."""
+        if not self.texts:
+            return None
+        box = self.axis.axes.get_window_extent(renderer)
+        boxes = [text.get_window_extent(renderer) for text in self.texts]
+        pixels = {"left": box.x0 - min(b.x0 for b in boxes), "right": max(b.x1 for b in boxes) - box.x1, "bottom": box.y0 - min(b.y0 for b in boxes), "top": max(b.y1 for b in boxes) - box.y1}[self.side]
+        return max(pixels, 0.0) * 72 / self.axis.axes.figure.dpi
+
     def needed_length_inches(self) -> float:
         return self.plan.needed_length / 72 if self.plan else 0.0

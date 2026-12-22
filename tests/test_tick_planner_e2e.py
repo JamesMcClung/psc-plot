@@ -7,6 +7,7 @@ from matplotlib.colors import same_color
 
 from lib.config import PscPlotConfig
 from lib.parsing.parse import parse_args
+from lib.plotting.tick_plan import TICK_LABEL_MIN_GAP
 from lib.run.compile import compile_plot_pipeline
 
 
@@ -113,3 +114,61 @@ def test_symlog_colorbar_never_blank():
     lower, upper = sorted(colorbar.cbar.long_axis.get_view_interval())
     assert 0 < lower and upper < 10 * lower
     assert len(_majors(labels)) >= 2 and len(labels.texts) >= 2
+
+
+STACK = "-w pfd::hx_fc -i t=3 -cv y z loc=1,1 -w pfd::hy_fc -i t=3 --mul 1e-5 -cv y z loc=1,2 -w pfd::hz_fc -i t=3 -cv y z loc=1,3"
+SIDE_BY_SIDE = "pfd hx_fc -v y loc=1,1 -w hx_fc -v y loc=2,1"
+
+
+def _line_points(line) -> np.ndarray:
+    """The line's end points, in display pixels."""
+    return line.get_transform().transform(np.column_stack([line.get_xdata(), line.get_ydata()]))
+
+
+def test_stack_junction_has_separator_and_hides_nothing():
+    plot = _plot(STACK)
+    renderer = plot.fig.canvas.get_renderer()
+    lines = plot.grid.junction_lines
+    assert len(lines) == 2  # one per junction: images have no twins
+    panels = [plot.grid.panels[(1, row)] for row in (1, 2, 3)]
+    for line, upper, lower in zip(lines, panels, panels[1:]):
+        (x0, y0), (x1, y1) = _line_points(line)
+        junction = upper.axes[0].get_window_extent(renderer)
+        assert y0 == pytest.approx(y1) and y0 == pytest.approx(junction.y0, abs=0.5)
+        assert x0 == pytest.approx(junction.x0, abs=0.5)  # from the spine...
+        for panel in (upper, lower):  # ...out past both axes' labels
+            for text in panel.tick_labels[panel.axes[0].yaxis].texts:
+                assert x1 <= text.get_window_extent(renderer).x0 + 0.5
+    for panel in panels:
+        for labels in panel.tick_labels.values():
+            if labels.show_labels:
+                assert len(labels.texts) == len(labels.plan.labels) and all(text.get_visible() for text in labels.texts)
+
+
+def test_flush_ends_inset_labels():
+    plot = _plot(STACK)
+    renderer = plot.fig.canvas.get_renderer()
+    upper, middle = plot.grid.panels[(1, 1)], plot.grid.panels[(1, 2)]
+    junction = upper.axes[0].get_window_extent(renderer).y0
+    lowest = min(text.get_window_extent(renderer).y0 for text in upper.tick_labels[upper.axes[0].yaxis].texts)
+    assert lowest - junction >= TICK_LABEL_MIN_GAP / 2 * plot.fig.dpi / 72 - 0.5
+    highest = max(text.get_window_extent(renderer).y1 for text in middle.tick_labels[middle.axes[0].yaxis].texts)
+    assert middle.axes[0].get_window_extent(renderer).y1 - highest >= TICK_LABEL_MIN_GAP / 2 * plot.fig.dpi / 72 - 0.5
+
+
+def test_side_by_side_junction_line_is_vertical():
+    plot = _plot(SIDE_BY_SIDE)
+    renderer = plot.fig.canvas.get_renderer()
+    [line] = plot.grid.junction_lines
+    (x0, y0), (x1, y1) = _line_points(line)
+    left, right = plot.grid.panels[(1, 1)], plot.grid.panels[(2, 1)]
+    box = left.axes[0].get_window_extent(renderer)
+    assert x0 == pytest.approx(x1) and x0 == pytest.approx(box.x1, abs=0.5)
+    assert y0 == pytest.approx(box.y0, abs=0.5) and y1 < y0  # down from the junction
+    for panel in (left, right):
+        for text in panel.tick_labels[panel.axes[0].xaxis].texts:
+            assert y1 <= text.get_window_extent(renderer).y0 + 0.5
+
+
+def test_no_junction_lines_without_junctions():
+    assert _plot("pfd hx_fc -i t=-1 -v y").grid.junction_lines == []
