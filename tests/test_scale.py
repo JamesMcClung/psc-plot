@@ -95,3 +95,7 @@ def test_renderer_resolves_auto_symlog(args, key):
     assert scale == SymLogScale(auto_linear_threshold(*info.dim_bounds[key]))
     assert math.log10(scale.linear_threshold).is_integer()
 
+
+def test_polar_r_resolves_auto_symlog():
+    info = _plot("pfd hx_fc -i t=-1 --transform-polar y z --scale r_p=symlog -v r_p theta time=").renderers[0].plot_info
+    assert info.dim_scales["r_p"] == SymLogScale(auto_linear_threshold(info.r_vertices[0], info.r_vertices[-1]))
