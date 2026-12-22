@@ -44,7 +44,15 @@ class AxisTickLabels:
     def for_axis(cls, axis: Axis, *, scale: Scale, side: Side, flush: tuple[bool, bool] = (False, False), pinned_exponent: int | None = None, show_offset_text: bool = True) -> "AxisTickLabels":
         offset_text = Text(text="", clip_on=False)
         axis.axes.add_artist(offset_text)
-        return cls(axis, scale, side, flush, pinned_exponent, offset_text, show_offset_text)
+        labels = cls(axis, scale, side, flush, pinned_exponent, offset_text, show_offset_text)
+        # matplotlib places the axis label past its own tick labels' boxes, which are empty now: past ours instead.
+        axis._get_tick_boxes_siblings = labels._tick_label_boxes
+        return labels
+
+    def _tick_label_boxes(self, renderer) -> tuple[list, list]:
+        """Our labels' boxes, as matplotlib's `Axis._get_tick_boxes_siblings` gives its own: (bottom or left side, top or right side)."""
+        boxes = [text.get_window_extent(renderer) for text in self.texts if text.get_text()]
+        return (boxes, []) if self.side in ("bottom", "left") else ([], boxes)
 
     @property
     def _horizontal(self) -> bool:
@@ -96,6 +104,10 @@ class AxisTickLabels:
         )
         self.plan = plan_ticks(self._spec)
 
+    def adopt_plan(self, source: "AxisTickLabels") -> None:
+        """Take `source`'s plan instead of making one: for an axis sharing `source`'s, so both install the same ticks."""
+        self.plan, self._spec = source.plan, source._spec
+
     def install(self) -> None:
         if self.plan is None or self._spec is None:
             raise RuntimeError("replan() must run before install()")
@@ -106,7 +118,8 @@ class AxisTickLabels:
         self.axis.set_minor_locator(FixedLocator(plan.minors))
         self.axis.set_major_formatter(NullFormatter())
         self.axis.set_minor_formatter(NullFormatter())
-        self.axis.set_tick_params(which="both", label1On=False, label2On=False)
+        # The NullFormatter empties matplotlib's labels; hiding them too would make the ticks' position "unknown",
+        # which moves the axes' title down onto an x axis it then thinks may be on top.
         self.axis.offsetText.set_visible(False)
 
         for text in self.texts:
