@@ -8,7 +8,7 @@ from conftest import make_initialized_plot, tick_label_texts
 from matplotlib.axis import Axis, XAxis
 from matplotlib.text import Text
 
-from lib.plotting.tick_labels import thin_crowded_ticks, tuck_tick_labels, visible_tick_labels
+from lib.plotting.tick_labels import thin_crowded_ticks, tuck_tick_labels
 from lib.plotting.tick_plan import TICK_LABEL_MIN_GAP
 
 PLOTS = [
@@ -28,9 +28,9 @@ def _drawn_plot(args: str):
 
 
 def _axes_with_labels(plot) -> list[tuple[Axis, list[Text]]]:
-    """Every cartesian axis with the tick labels drawn on it: the planner's on plot axes, matplotlib's on colorbars."""
+    """Every cartesian plot axis and colorbar long axis, with the tick labels the planner drew on it."""
     plot_axes = [(axis, tick_label_texts(plot, axis)) for panel in plot.grid.panels.values() for axis in panel.tick_labels]
-    cbar_axes = [(axis, visible_tick_labels(axis)) for panel in plot.grid.panels.values() for colorbar in panel.colorbars for axis in (colorbar.cbar.ax.xaxis, colorbar.cbar.ax.yaxis)]
+    cbar_axes = [(colorbar.tick_labels.axis, colorbar.tick_labels.texts) for panel in plot.grid.panels.values() for colorbar in panel.colorbars]
     return plot_axes + cbar_axes
 
 

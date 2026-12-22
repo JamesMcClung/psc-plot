@@ -234,8 +234,6 @@ def test_polar_has_no_legend():
 @pytest.mark.parametrize("args", ["pfd hx_fc -i t=-1 -v y --figsize 1.6,auto", "pfd hx_fc -i t=-1 -v y z --figsize auto,1"])
 def test_plots_grow_to_fit_two_tick_labels(args: str):
     """Every axis and colorbar keeps at least two tick labels, enlarging a too-small --figsize (with a warning)."""
-    from lib.plotting.tick_labels import visible_tick_labels
-
     with pytest.warns(UserWarning, match="--figsize"):
         plot = make_initialized_plot(args.split())
     fig = plot.fig
@@ -244,8 +242,9 @@ def test_plots_grow_to_fit_two_tick_labels(args: str):
         for axis in (ax.xaxis, ax.yaxis):
             texts = [label.get_text() for label in tick_label_texts(plot, axis)]
             assert len(texts) >= 2, (axis, texts)
-    for cax in _cbar_axes(fig):  # colorbars keep matplotlib's labels for now
-        assert len(visible_tick_labels(cax.yaxis)) >= 2, (cax, [label.get_text() for label in visible_tick_labels(cax.yaxis)])
+    for colorbar in (colorbar for panel in plot.grid.panels.values() for colorbar in panel.colorbars):
+        texts = [label.get_text() for label in tick_label_texts(plot, colorbar.cbar.long_axis)]
+        assert len(texts) >= 2, (colorbar.cbar, texts)
     _assert_inside_figure(fig)
 
 

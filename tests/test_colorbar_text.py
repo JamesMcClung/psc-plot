@@ -11,15 +11,17 @@ def _cbar(fig: Figure):
     return cax, plot_ax
 
 
-def _texts(cax) -> tuple[Text, Text]:
-    """The colorbar's top and bottom texts, by where they sit."""
+def _texts(cax) -> tuple[Text, Text | None]:
+    """The colorbar's top and (if not empty) bottom texts, by where they sit; its tick labels are tucked within its span."""
     fig = cax.get_figure(root=True)
     fig.draw_without_rendering()
     renderer = fig.canvas.get_renderer()
     bar = cax.get_window_extent(renderer)
-    [top] = [t for t in cax.texts if t.get_window_extent(renderer).y0 >= bar.y1 - 1]
-    [bottom] = [t for t in cax.texts if t.get_window_extent(renderer).y1 <= bar.y0 + 1]
-    return top, bottom
+    texts = [t for t in cax.texts if t.get_text()]
+    [top] = [t for t in texts if t.get_window_extent(renderer).y0 >= bar.y1 - 1]
+    bottoms = [t for t in texts if t.get_window_extent(renderer).y1 <= bar.y0 + 1]
+    assert len(bottoms) <= 1
+    return top, (bottoms[0] if bottoms else None)
 
 
 def test_cbar_text_horizontal_above_bar():

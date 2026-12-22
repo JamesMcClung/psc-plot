@@ -125,8 +125,6 @@ class Grid:
     def _add_colorbar(self, assignment: ColorbarAssignment, keyed: list):
         _, first_artist, first_info = keyed[0]
         cbar = self.fig.colorbar(first_artist, cax=self.fig.add_axes((0.0, 0.0, 1.0, 1.0)), orientation=assignment.orientation)  # the layout engine places it
-        if minor_locator := first_info.dim_scales[first_info.color_dim].minor_locator():
-            cbar.minorlocator = minor_locator
         plt_util.update_shared_cbar([artist for _, artist, _ in keyed], [info.dim_bounds[info.color_dim] for _, _, info in keyed])
 
         owner = self.panels[assignment.anchors[0]]
@@ -158,12 +156,8 @@ class Grid:
         renderer = self.fig.canvas.get_renderer()
         for panel in self.panels.values():
             panel.replan_ticks(renderer)
-        for panel in self.panels.values():
-            panel.thin_crowded_colorbar_ticks(renderer)
         self.fig.draw_without_rendering()
         renderer = self.fig.canvas.get_renderer()
-        for panel in self.panels.values():
-            panel.tuck_colorbar_tick_labels(renderer)
         self.separate_junction_labels(renderer)
         for panel in self.panels.values():
             panel.update_cbar_bottom_texts()

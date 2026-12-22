@@ -70,3 +70,46 @@ def test_tiny_plot_grows_for_two_labels():
     for panel in plot.grid.panels.values():
         for labels in panel.tick_labels.values():
             assert len(_majors(labels)) >= 2 and len([text for text in labels.texts]) >= 2
+
+
+def _colorbar(plot):
+    [colorbar] = plot.grid.panels[(1, 1)].colorbars
+    return colorbar
+
+
+def _drawn_matplotlib_labels(axis) -> list[str]:
+    return [label.get_text() for label in [*axis.get_ticklabels(), *axis.get_ticklabels(minor=True)] if label.get_text()]
+
+
+def test_log_colorbar_under_a_decade_labels_no_minors():
+    """[0.97, 1.03]: under a decade, where matplotlib used to label its minor ticks."""
+    colorbar = _colorbar(_plot("pfd hx_fc -i t=-1 --add 1 --scale log -v y z"))
+    labels = colorbar.tick_labels
+    lower, upper = colorbar.cbar.mappable.get_clim()
+    assert 0 < lower and upper < 10 * lower
+    assert len(_majors(labels)) >= 2
+    assert all(label.kind in ("major", "boundary") for label in labels.plan.labels)
+    assert [text.get_text() for text in labels.texts] == [label.text for label in labels.plan.labels]
+    assert not set(labels.plan.minors) & {label.value for label in labels.plan.labels}
+    assert not _drawn_matplotlib_labels(colorbar.cbar.long_axis)
+
+
+def test_linear_colorbar_pinned_multiplier():
+    colorbar = _colorbar(_plot("pfd hx_fc -i t=-1 --mul 1e-5 -v y z"))
+    labels = colorbar.tick_labels
+    assert labels.pinned_exponent == -7 and labels.plan.exponent == -7
+    assert len(_majors(labels)) >= 2
+    # The labels are the factored values, e.g. "2" for 2×10⁻⁷, and the multiplier is in the bar's bottom text.
+    assert all(abs(float(text.get_text().replace("\N{MINUS SIGN}", "-"))) < 10 for text in labels.texts)
+    assert colorbar.texts.bottom.get_text() == "$\\times 10^{-7}$"
+    assert not labels.offset_text.get_text()
+    assert not _drawn_matplotlib_labels(colorbar.cbar.long_axis)
+
+
+def test_symlog_colorbar_never_blank():
+    """A positive quantity over [0.97, 1.03], where symlog's own majors hold only the decade 1."""
+    colorbar = _colorbar(_plot("pfd hx_fc -i t=-1 --add 1 --scale symlog#0.001 -v y z"))
+    labels = colorbar.tick_labels
+    lower, upper = sorted(colorbar.cbar.long_axis.get_view_interval())
+    assert 0 < lower and upper < 10 * lower
+    assert len(_majors(labels)) >= 2 and len(labels.texts) >= 2

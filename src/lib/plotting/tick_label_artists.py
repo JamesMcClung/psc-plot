@@ -7,6 +7,7 @@ from typing import Literal
 
 from matplotlib import pyplot as plt
 from matplotlib.axis import Axis
+from matplotlib.colorbar import Colorbar
 from matplotlib.font_manager import FontProperties
 from matplotlib.text import Text
 from matplotlib.ticker import FixedLocator, NullFormatter
@@ -34,6 +35,8 @@ class AxisTickLabels:
     show_offset_text: bool = True
     show_labels: bool = True
     color: str | None = None
+    colorbar: Colorbar | None = None
+    """The colorbar whose long axis this is, if any: the ticks go in through it, since it resets its axis' locators on draw."""
     plan: TickPlan | None = None
     texts: list[Text] = field(default_factory=list)
     _spec: AxisSpec | None = None
@@ -41,10 +44,10 @@ class AxisTickLabels:
     _probe: Text | None = None
 
     @classmethod
-    def for_axis(cls, axis: Axis, *, scale: Scale, side: Side, flush: tuple[bool, bool] = (False, False), pinned_exponent: int | None = None, show_offset_text: bool = True) -> "AxisTickLabels":
+    def for_axis(cls, axis: Axis, *, scale: Scale, side: Side, flush: tuple[bool, bool] = (False, False), pinned_exponent: int | None = None, show_offset_text: bool = True, colorbar: Colorbar | None = None) -> "AxisTickLabels":
         offset_text = Text(text="", clip_on=False)
         axis.axes.add_artist(offset_text)
-        labels = cls(axis, scale, side, flush, pinned_exponent, offset_text, show_offset_text)
+        labels = cls(axis, scale, side, flush, pinned_exponent, offset_text, show_offset_text, colorbar=colorbar)
         # matplotlib places the axis label past its own tick labels' boxes, which are empty now: past ours instead.
         axis._get_tick_boxes_siblings = labels._tick_label_boxes
         return labels
@@ -114,10 +117,16 @@ class AxisTickLabels:
         plan, spec = self.plan, self._spec
         ax = self.axis.axes
         fig = ax.figure
-        self.axis.set_major_locator(FixedLocator([*plan.majors, *plan.boundaries]))
-        self.axis.set_minor_locator(FixedLocator(plan.minors))
-        self.axis.set_major_formatter(NullFormatter())
-        self.axis.set_minor_formatter(NullFormatter())
+        majors, minors = FixedLocator([*plan.majors, *plan.boundaries]), FixedLocator(plan.minors)
+        if self.colorbar is not None:
+            self.colorbar.locator, self.colorbar.minorlocator = majors, minors
+            self.colorbar.formatter, self.colorbar.minorformatter = NullFormatter(), NullFormatter()
+            self.colorbar.update_ticks()
+        else:
+            self.axis.set_major_locator(majors)
+            self.axis.set_minor_locator(minors)
+            self.axis.set_major_formatter(NullFormatter())
+            self.axis.set_minor_formatter(NullFormatter())
         # The NullFormatter empties matplotlib's labels; hiding them too would make the ticks' position "unknown",
         # which moves the axes' title down onto an x axis it then thinks may be on top.
         self.axis.offsetText.set_visible(False)

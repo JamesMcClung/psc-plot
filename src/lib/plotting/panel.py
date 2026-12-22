@@ -17,7 +17,7 @@ from matplotlib.text import Text
 from matplotlib.transforms import Bbox, ScaledTranslation
 
 from lib.latex import float_to_latex_str
-from lib.plotting import plt_util, tick_labels
+from lib.plotting import plt_util
 from lib.plotting.axis_id import AxId, AxIdPolar, AxIdXY
 from lib.plotting.bounds_setter import BoundsSetter
 from lib.plotting.corner_labels import CornerLabel
@@ -27,6 +27,7 @@ from lib.plotting.layout.colorbars import ColorbarAssignment, ColorKey
 from lib.plotting.plot_info import PlotInfo, PlotInfo2D, PlotInfoColor, PolarMeshInfo
 from lib.plotting.style import LEGEND_TEXT_SCALE, scaled_font_size
 from lib.plotting.tick_label_artists import AxisTickLabels
+from lib.plotting.tick_plan import TickPlan
 from lib.plotting.ticks import ColorsBeneath, InwardTicks
 from lib.scale import LinearScale, Scale
 
@@ -56,7 +57,6 @@ class ColorbarText:
     cbar: Colorbar
     top: Text
     bottom: Text
-    multiplier_exponent: int = 0
 
     @staticmethod
     def create(cbar: Colorbar) -> ColorbarText:
@@ -75,12 +75,10 @@ class ColorbarText:
             bottom = ax.text(0.0, 0.0, "", transform=ax.transAxes + ScaledTranslation(0.0, -pad, fig.dpi_scale_trans), ha="left", va="top", fontsize=tick_size)
         return ColorbarText(cbar, top, bottom)
 
-    def update_bottom(self):
-        # matplotlib's offset text folds in the multiplier too, so build the offset from the formatter instead.
-        self.cbar.long_axis.get_offset_text().set_visible(False)
-        offset = getattr(self.cbar.long_axis.get_major_formatter(), "offset", 0.0)
-
-        multiplier = f"$\\times 10^{{{self.multiplier_exponent}}}$" if self.multiplier_exponent else ""
+    def update_bottom(self, plan: TickPlan):
+        """The multiplier and offset `plan` factored out of the tick labels."""
+        offset = plan.offset
+        multiplier = f"$\\times 10^{{{plan.exponent}}}$" if plan.exponent else ""
         shift = f"${'+' if offset > 0 else ''}{float_to_latex_str(offset, '.4g')}$" if offset else ""
         self.bottom.set_text(" ".join(part for part in [multiplier, shift] if part))
 
@@ -92,6 +90,8 @@ class PanelColorbar:
     cbar: Colorbar
     assignment: ColorbarAssignment
     texts: ColorbarText
+    tick_labels: AxisTickLabels
+    """Its long axis' tick labels, planned by `Panel.replan_ticks`: one plan per bar, however many panels it keys."""
 
 
 def _get_colorbar_colors_beneath(cbar: Colorbar) -> ColorsBeneath:
@@ -213,11 +213,14 @@ class Panel:
     def add_colorbar(self, cbar: Colorbar, assignment: ColorbarAssignment, info: PlotInfoColor) -> ColorbarText:
         """Own `cbar`, which keys `info` (and maybe others like it)."""
         texts = ColorbarText.create(cbar)
-        self.colorbars.append(PanelColorbar(cbar, assignment, texts))
-
-        # Log and symlog scales label their ticks with the exponent already.
-        is_linear = isinstance(info.dim_scales[info.color_dim], LinearScale)
-        texts.multiplier_exponent = plt_util.move_cbar_multiplier_to_label(cbar) if is_linear else 0
+        scale = info.dim_scales[info.color_dim]
+        # A linear bar's multiplier is pinned from its color limits, so it goes in the bottom text whatever ticks the
+        # plan picks. Log and symlog scales label their ticks with the exponent already. 0 isn't pinned: a bar
+        # needing no multiplier keeps ScalarFormatter's offset (pinning 0 would force ×10⁰ on every label).
+        exponent = plt_util.multiplier_exponent(*cbar.mappable.get_clim()) if isinstance(scale, LinearScale) else 0
+        side = "bottom" if cbar.orientation == "horizontal" else "right"
+        labels = AxisTickLabels.for_axis(cbar.long_axis, scale=scale, side=side, pinned_exponent=exponent or None, show_offset_text=False, colorbar=cbar)
+        self.colorbars.append(PanelColorbar(cbar, assignment, texts, labels))
         return texts
 
     def wire_colorbar_labeler(self, info: PlotInfoColor, unit_labeler: UnitLabeler, *, fallback_parent: SubjectLabeler | None) -> CornerLabel:
@@ -239,10 +242,11 @@ class Panel:
             corner_label.update_color()
 
     def update_cbar_bottom_texts(self):
-        """Move each colorbar's offset (e.g. `+1e3`) below the bar, beside its multiplier. The offset is only known
-        once the ticks are drawn, so the layout engine calls this after each of its draws."""
+        """Put each colorbar's multiplier and offset (e.g. `+1e3`) below the bar. They're only known once its ticks are
+        planned, so the layout engine calls this after each of its replans."""
         for colorbar in self.colorbars:
-            colorbar.texts.update_bottom()
+            if colorbar.tick_labels.plan is not None:
+                colorbar.texts.update_bottom(colorbar.tick_labels.plan)
 
     def wire_data_setter(self, data_setter: DataSetter):
         self.data_setters.append(data_setter)
@@ -341,7 +345,7 @@ class Panel:
             self.tick_labels[ax.yaxis] = labels
 
     def replan_ticks(self, renderer: RendererBase):
-        """Plan every axis' ticks for the axes' current size, and install them. An axis sharing another's takes that
+        """Plan every axis' and colorbar's ticks for their current size, and install them. An axis sharing another's takes that
         one's plan (planning it afresh, so the order panels are replanned in doesn't matter)."""
         for axis, labels in self.tick_labels.items():
             if source := self._tick_plan_sources.get(axis):
@@ -352,17 +356,9 @@ class Panel:
             else:
                 labels.replan(renderer)
             labels.install()
-
-    def _colorbar_axes(self) -> list[Axis]:
-        return [colorbar.cbar.long_axis for colorbar in self.colorbars]
-
-    def thin_crowded_colorbar_ticks(self, renderer: RendererBase):
-        for axis in self._colorbar_axes():
-            tick_labels.thin_crowded_ticks(axis, renderer)
-
-    def tuck_colorbar_tick_labels(self, renderer: RendererBase):
-        for axis in self._colorbar_axes():
-            tick_labels.tuck_tick_labels(axis, renderer)
+        for colorbar in self.colorbars:
+            colorbar.tick_labels.replan(renderer)
+            colorbar.tick_labels.install()
 
     def add_inward_ticks(self):
         """Inward ticks on every side of the plot area (polar axes keep their own) and on both long sides of each

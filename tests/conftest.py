@@ -43,8 +43,9 @@ def make_plot(args_list: list[str], data_dir: str = "test-2d"):
 
 
 def tick_label_texts(plot, axis: Axis) -> list[Text]:
-    """The tick labels drawn on a plot axis (not a colorbar's), as the tick planner placed them."""
-    [labels] = [panel.tick_labels[axis] for panel in plot.grid.panels.values() if axis in panel.tick_labels]
+    """The tick labels drawn on a plot axis or a colorbar's long axis, as the tick planner placed them."""
+    panels = plot.grid.panels.values()
+    [labels] = [panel.tick_labels[axis] for panel in panels if axis in panel.tick_labels] + [colorbar.tick_labels for panel in panels for colorbar in panel.colorbars if colorbar.tick_labels.axis is axis]
     return labels.texts
 
 
