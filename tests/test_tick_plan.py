@@ -130,3 +130,17 @@ def test_log_minor_labels_never_appear():
 def test_zero_length_axis_plans_without_error(length):
     plan = plan_ticks(spec(length=length))
     assert len(plan.majors) >= 2 and 0 < plan.needed_length < float("inf")  # placements may be degenerate, but the length the labels need is still known
+
+
+@pytest.mark.parametrize("scale", [LinearScale(), LogScale()], ids=["linear", "log-rung-1"])
+@pytest.mark.parametrize("center", [1.0, 1e3])
+def test_near_constant_view_plans_distinct_majors(scale, center):
+    """A span of 1e-14 of its magnitude, where majors rounded to absolute significant digits collapse into one."""
+    plan = plan_ticks(spec(scale=scale, lower=center * (1 - 1e-14), upper=center * (1 + 1e-14)))
+    assert len(set(plan.majors)) >= 2 and list(plan.majors) == sorted(set(plan.majors))
+    assert plan.needed_length < float("inf")
+
+
+def test_near_constant_linear_view_factors_out_an_offset():
+    plan = plan_ticks(spec(lower=1 - 1e-14, upper=1 + 1e-14))
+    assert plan.offset == 1.0 and plan.offset_text and len({l.text for l in plan.labels if l.kind == "major"}) >= 2

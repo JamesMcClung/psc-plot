@@ -42,6 +42,16 @@ def _clean(value: float) -> float:
     return float(f"{value:.{_SIG_DIGITS}g}")
 
 
+def _step_multiple(n: int, step: float) -> float:
+    """n × step, with float noise rounded away at the step's own decimal place: rounding to absolute significant digits
+    would merge neighbors on a view much narrower than its magnitude."""
+    return round(n * step, -math.floor(math.log10(step)) + 2)  # +2: a minor step can be a quarter of a major one
+
+
+def _increasing(values: Sequence[float]) -> bool:
+    return all(a < b for a, b in zip(values, values[1:]))
+
+
 def _max_decimals(mantissas: Sequence[str]) -> int:
     return max((decimals(m) for m in mantissas), default=0)
 
@@ -88,7 +98,7 @@ def _multiples(step: float, lower: float, upper: float) -> list[float]:
     last = math.floor((upper + tol) / step)
     if last - first > 10 * MAX_MAJORS:
         return [0.0] * (10 * MAX_MAJORS)  # only its length matters: far too many
-    return [_clean(n * step) for n in range(first, last + 1)]
+    return [_step_multiple(n, step) for n in range(first, last + 1)]
 
 
 def _linear_minor_rule(step: float, lower: float, upper: float, probes: Sequence[tuple[float, float]]) -> MinorRule:
@@ -113,7 +123,7 @@ def _linear_minor_rule(step: float, lower: float, upper: float, probes: Sequence
                 tol = _REL_TOL * (upper - lower)
                 first = math.ceil((lower - tol) / h)
                 last = math.floor((upper + tol) / h)
-                return tuple(_clean(k * h) for k in range(first, last + 1) if k % (n + 1) != 0)
+                return tuple(_step_multiple(k, h) for k in range(first, last + 1) if k % (n + 1) != 0)
         return ()
 
     return rule
@@ -123,6 +133,8 @@ def _linear_menu(lower: float, upper: float, label: Callable[[list[float], Minor
     out = []
     for step in _linear_steps(lower, upper):
         majors = _multiples(step, lower, upper)
+        if not _increasing(majors):
+            continue  # the step is below the float resolution at this magnitude
         probes = [(majors[-1], majors[-1] + step), (majors[0] - step, majors[0])]
         out.append(label(majors, _linear_minor_rule(step, lower, upper, probes)))
     return out

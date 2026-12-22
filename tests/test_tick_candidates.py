@@ -54,3 +54,10 @@ def test_log_form_and_labels():
     power = next(c for c in candidates(LogScale(), 1, 1e4, None) if c.majors == (1, 100, 1e4))
     assert power.log_form == "power"
     assert candidates(LinearScale(), 0, 1, None)[0].log_form is None
+
+
+def test_majors_strictly_increase_on_near_constant_views():
+    for scale in (LinearScale(), LogScale()):
+        for center in (1.0, 1e3):
+            for c in candidates(scale, center * (1 - 1e-14), center * (1 + 1e-14), None):
+                assert all(a < b for a, b in zip(c.majors, c.majors[1:]))
