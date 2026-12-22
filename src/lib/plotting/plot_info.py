@@ -103,6 +103,9 @@ class LineInfo(PlotInfo2D):
 class ImageInfo(PlotInfo2D, PlotInfoColor):
     _: KW_ONLY
     data: np.ndarray
+    x_edges: np.ndarray
+    """The cells' edges along `x_dim`, one more than `data` has columns."""
+    y_edges: np.ndarray
 
     def has_legend(self) -> bool:
         return False

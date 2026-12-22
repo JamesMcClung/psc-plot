@@ -5,8 +5,9 @@ from typing import Literal, Self
 
 import numpy as np
 from matplotlib.colors import Normalize, SymLogNorm
-from matplotlib.scale import ScaleBase, SymmetricalLogScale, SymmetricalLogTransform
+from matplotlib.scale import LogTransform, ScaleBase, SymmetricalLogScale, SymmetricalLogTransform
 from matplotlib.ticker import Locator, LogLocator, SymmetricalLogLocator
+from matplotlib.transforms import IdentityTransform, Transform
 
 from lib.parsing import parse_util
 
@@ -41,6 +42,10 @@ class Scale(ABC):
     def minor_locator(self) -> Locator | None:
         """Where minor ticks go on an axis (or colorbar) of this scale, or `None` for matplotlib's default."""
         return None
+
+    def transform(self) -> Transform:
+        """The map from data values to positions along an axis of this scale (before matplotlib normalizes them)."""
+        return IdentityTransform()
 
     def resolve(self, bounds: tuple[float, float]) -> Scale:
         """This scale with any data-dependent parameters fixed from the data's `bounds`."""
@@ -77,6 +82,9 @@ class LogScale(Scale):
 
     def get_bin_edges(self, min: float, max: float, nbins: int) -> np.ndarray:
         return np.exp(np.linspace(np.log(min), np.log(max), num=nbins + 1, endpoint=True))
+
+    def transform(self) -> Transform:
+        return LogTransform(10)
 
     def minor_locator(self) -> Locator | None:
         return LogLocator(base=10, subs="auto")
@@ -115,7 +123,7 @@ class SymLogScale(Scale):
             return self
         return SymLogScale(auto_linear_threshold(*bounds))
 
-    def _transform(self) -> SymmetricalLogTransform:
+    def transform(self) -> Transform:
         return SymmetricalLogTransform(SYMLOG_BASE, self._require_linear_threshold(), SYMLOG_C1_LINSCALE)
 
     def to_axis_scale(self) -> AxisScaleArg:
@@ -148,7 +156,7 @@ class SymLogScale(Scale):
         return cls(linear_threshold)
 
     def get_bin_edges(self, min: float, max: float, nbins: int) -> np.ndarray:
-        transform = self.resolve((min, max))._transform()
+        transform = self.resolve((min, max)).transform()
         [lower, upper] = transform.transform([min, max])
         return transform.inverted().transform(np.linspace(lower, upper, num=nbins + 1, endpoint=True))
 
