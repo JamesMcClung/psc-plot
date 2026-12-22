@@ -1,4 +1,5 @@
 import math
+from dataclasses import replace
 
 import dask.array
 import dask.dataframe as dd
@@ -12,12 +13,15 @@ from lib.data.types import VarKey
 from lib.file_util import split_prepath
 from lib.parsing import parse_util
 from lib.parsing.args_registry import arg_parser
+from lib.scale import Scale
 from lib.unit import DIMENSIONLESS, UNKNOWN, Unit
 from lib.var_info import VarInfo
 
 
-def _guess_bin_edgess(data: List, keys_to_nbins: dict[VarKey, int | None]) -> list:
+def _guess_bin_edgess(data: List, keys_to_nbins: dict[VarKey, int | None]) -> tuple[list, dict[VarKey, Scale]]:
+    """The bin edges of each key, and the scales of those whose edges came from a resolved scale (to keep with the binned dims)."""
     keys_to_edges: dict[VarKey, np.ndarray] = {}
+    resolved_scales: dict[VarKey, Scale] = {}
 
     compute_keys: list[VarKey] = []
     mins_to_compute = []
@@ -69,12 +73,13 @@ def _guess_bin_edgess(data: List, keys_to_nbins: dict[VarKey, int | None]) -> li
 
         for key, min, max in zip(compute_keys, computed_mins, computed_maxs):
             nbins = keys_to_nbins[key]
-            scale = data.metadata.var_infos[key].scale
+            scale = data.metadata.var_infos[key].scale.resolve((min, max))
+            resolved_scales[key] = scale
             keys_to_edges[key] = scale.get_bin_edges(min, max, nbins)
 
     # ensure edges are in same order as bin values
     edgess = [keys_to_edges[key] for key in keys_to_nbins]
-    return edgess
+    return edgess, resolved_scales
 
 
 def _step_bin_indices(step_coords: np.ndarray, step_edges: np.ndarray) -> np.ndarray:
@@ -168,7 +173,7 @@ class Bin(Adaptor):
         scalar_coords = {key: all_coordss[key] for key in self.keys_to_nbins if key in all_coordss and np.ndim(all_coordss[key]) == 0}
         keys_to_nbins = {key: nbins for key, nbins in self.keys_to_nbins.items() if key not in scalar_coords}
 
-        bin_edgess = _guess_bin_edgess(data, keys_to_nbins)
+        bin_edgess, resolved_scales = _guess_bin_edgess(data, keys_to_nbins)
         normalized_keys = list(keys_to_nbins)
 
         if isinstance(data, LazyList):
@@ -206,6 +211,8 @@ class Bin(Adaptor):
         elif subject is not None and subject.latex == r"\text{Electrons}":
             f_info = f_info.assign(display=f_info.display.latex + r"_\text{e}")
         new_var_infos = {key: data.metadata.var_infos[key] for key in da.coords if key in data.metadata.var_infos}
+        # re-resolving from the coords could pick another threshold than the edges used
+        new_var_infos |= {key: replace(new_var_infos[key], scale=scale) for key, scale in resolved_scales.items()}
         # want: psc-plot prt.i --derive K="ux^2+uy^2+uz^2" --bin K=128 -v K --scale log
 
         f_unit = self._f_unit(data.metadata, normalized_keys)

@@ -20,6 +20,7 @@ from conftest import CONFIG_2D
 from lib.data.data_with_attrs import Field, List
 from lib.parsing.parse import parse_args
 from lib.run.compile import compile_plot_pipeline
+from lib.scale import SymLogScale, auto_linear_threshold
 from lib.unit import DIMENSIONLESS, Unit
 
 
@@ -213,3 +214,10 @@ def test_bin_symlog_column():
     assert len(coords) == 10
     assert np.all(np.diff(coords) > 0)
     assert not np.allclose(np.diff(coords), np.diff(coords)[0])
+
+
+def test_bin_symlog_column_keeps_the_threshold_its_edges_used():
+    """The plot must place bins with the threshold that made them, not re-guess it from the coords."""
+    data = _pull_active("prt.i -i t=-1 --scale py=symlog --bin py=10 -v py")
+    py = _pull_active("prt.i -i t=-1").data["py"]
+    assert data.metadata.var_infos["py"].scale == SymLogScale(auto_linear_threshold(float(py.min().compute()), float(py.max().compute())))
