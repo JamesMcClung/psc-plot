@@ -308,6 +308,12 @@ def test_scale_symlog():
 
 
 @pytest.mark.mpl_image_compare(**MPL_KWARGS)
+def test_symlog_binned_image():
+    """Bins made on a symlog axis, drawn on their edges (evenly spaced along the axis)."""
+    return make_plot("prt.i -i t=-1 --scale px=symlog --bin y=8 px=10 -v y px".split())
+
+
+@pytest.mark.mpl_image_compare(**MPL_KWARGS)
 def test_polar_grid():
     """Polar plot."""
     return make_plot("pfd hx_fc --transform-polar y z -v r_p theta".split())
