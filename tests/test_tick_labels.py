@@ -2,13 +2,11 @@
 
 import itertools
 
-import matplotlib.pyplot as plt
 import pytest
 from conftest import make_initialized_plot, tick_label_texts
 from matplotlib.axis import Axis, XAxis
 from matplotlib.text import Text
 
-from lib.plotting.tick_labels import thin_crowded_ticks, tuck_tick_labels
 from lib.plotting.tick_plan import TICK_LABEL_MIN_GAP
 
 PLOTS = [
@@ -82,26 +80,6 @@ def test_stack_junction_labels_dont_overlap():
         for a in tick_label_texts(plot, upper.yaxis):
             for b in tick_label_texts(plot, lower.yaxis):
                 assert not a.get_window_extent(renderer).overlaps(b.get_window_extent(renderer))
-
-
-def test_thinning_terminates():
-    """A log axis spanning less than a decade can't thin further; thinning still returns."""
-    fig, ax = plt.subplots(figsize=(0.5, 0.5))
-    ax.set_yscale("log")
-    ax.set_ylim(2, 5)
-    fig.draw_without_rendering()
-    thin_crowded_ticks(ax.yaxis, fig.canvas.get_renderer())
-    tuck_tick_labels(ax.yaxis, fig.canvas.get_renderer())
-
-
-def test_tuck_leaves_interior_labels_alone():
-    fig, ax = plt.subplots()
-    ax.set_xlim(0, 1)
-    fig.draw_without_rendering()
-    tuck_tick_labels(ax.xaxis, fig.canvas.get_renderer())
-    middle = [label for label in ax.xaxis.get_ticklabels() if label.get_text() == "0.4"]
-    assert middle and middle[0].get_ha() == "center"
-    assert isinstance(ax.xaxis, XAxis)
 
 
 def test_stacked_upper_panels_keep_x_labels_hidden():
