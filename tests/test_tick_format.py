@@ -105,3 +105,12 @@ def test_significant_figures(text, n):
 )
 def test_log_boundary_text(value, n, log_form, text):
     assert log_boundary_text(value, n, log_form=log_form)[0] == text
+
+
+def test_linear_labels_ignore_mathtext_rcparam():
+    import matplotlib as mpl
+
+    with mpl.rc_context({"axes.formatter.use_mathtext": True}):
+        labels = linear_labels([0, 1e-5, 2e-5], 0, 3e-5, None)
+        assert label_place(labels.texts[1]) == 0
+    assert labels.texts == ["0", "1", "2"] and labels.exponent == -5

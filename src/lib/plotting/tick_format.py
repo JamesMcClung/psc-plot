@@ -97,7 +97,7 @@ def log_labels(values: Sequence[float]) -> tuple[list[str], list[str]]:
 
 def linear_labels(values: Sequence[float], lower: float, upper: float, pinned_exponent: int | None) -> LinearLabels:
     """The labels a `ScalarFormatter` gives `values` on a view of [lower, upper], counted after factoring out any offset or multiplier."""
-    formatter = ScalarFormatter(useOffset=pinned_exponent is None)
+    formatter = ScalarFormatter(useOffset=pinned_exponent is None, useMathText=False)  # plain texts, whatever the rcParams, since they're parsed
     if pinned_exponent is not None:
         formatter.set_powerlimits((pinned_exponent, pinned_exponent))
     formatter.create_dummy_axis()
