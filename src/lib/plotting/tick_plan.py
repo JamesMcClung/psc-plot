@@ -3,7 +3,7 @@
 Pure: every position is in points along the axis, and label sizes come from the spec's `measure`, so nothing here makes artists."""
 
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Literal
 
 from lib.plotting.tick_candidates import Candidate, candidates
@@ -117,10 +117,11 @@ class _Scored:
 
 
 def _score(spec: AxisSpec, candidate: Candidate) -> _Scored:
-    fractions = [axis_position(spec, v) / spec.length for v in candidate.majors]
+    unit = replace(spec, length=1.0)  # fractions don't depend on the length, which may not be known yet (zero)
+    fractions = [axis_position(unit, v) for v in candidate.majors]
     extents = [_extent(spec, t) for t in candidate.texts]
     fits = _fits(_major_boxes(spec, fractions, extents, spec.length))
-    return _Scored(candidate, fractions, extents, fits, sum(extents) / spec.length)
+    return _Scored(candidate, fractions, extents, fits, sum(extents) / spec.length if spec.length > 0 else float("inf"))
 
 
 def _choose(scored: Sequence[_Scored]) -> _Scored:

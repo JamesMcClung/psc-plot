@@ -105,3 +105,9 @@ def test_symlog_sub_decade_axis_is_not_blank():
 def test_log_minor_labels_never_appear():
     plan = plan_ticks(spec(scale=LogScale(), lower=2, upper=8))
     assert all(l.kind == "boundary" or l.value in plan.majors for l in plan.labels)
+
+
+@pytest.mark.parametrize("length", [0.0, -5.0])
+def test_zero_length_axis_plans_without_error(length):
+    plan = plan_ticks(spec(length=length))
+    assert plan.needed_length == pytest.approx(plan_ticks(spec()).needed_length)
