@@ -206,3 +206,10 @@ def test_bin_density_ignores_collapsed_dims():
 def test_bin_density_of_a_computed_list_is_also_per_time():
     # one histogram over every dim, t included, normalizes over t too
     assert _f_unit("prt.i -c --bin y=8 py=16 density=true -v y py") == DIMENSIONLESS / Unit.parse("d_\\text{e} c \\omega_\\text{pe}^{-1}")
+
+
+def test_bin_symlog_column():
+    coords = _pull_active("prt.i -i t=-1 --scale py=symlog --bin py=10 -v py").require_active_subdata().coords["py"].values
+    assert len(coords) == 10
+    assert np.all(np.diff(coords) > 0)
+    assert not np.allclose(np.diff(coords), np.diff(coords)[0])

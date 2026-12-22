@@ -1,8 +1,9 @@
 """`lib.scale`: symlog's C¹ transition, automatic threshold, `resolve`, and bin edges."""
 
+import numpy as np
 import pytest
 
-from lib.scale import SymLogScale
+from lib.scale import LinearScale, SymLogScale, auto_linear_threshold
 
 
 def _one_sided_slopes(f, x: float, h: float) -> tuple[float, float]:
@@ -24,3 +25,44 @@ def test_symlog_norm_is_c1_at_threshold():
     for x in (t, -t):
         left, right = _one_sided_slopes(lambda v: float(norm(v)), x, t * 1e-6)
         assert left == pytest.approx(right, rel=1e-4)
+
+
+@pytest.mark.parametrize(
+    ("lower", "upper", "t"),
+    [
+        (-3.7, 2.0, 0.01),
+        (0.0, 1.0, 0.01),
+        (0.0, 999.0, 1.0),
+        (0.0, 1000.0, 10.0),
+        (-500.0, -2.0, 1.0),
+        (0.0, 0.0, 1.0),
+        (np.nan, np.nan, 1.0),
+        (-np.inf, 1.0, 1.0),
+    ],
+)
+def test_auto_linear_threshold(lower, upper, t):
+    assert auto_linear_threshold(lower, upper) == t
+
+
+def test_resolve_auto_symlog():
+    assert SymLogScale(None).resolve((-3.7, 2.0)) == SymLogScale(0.01)
+
+
+def test_resolve_keeps_explicit_and_other_scales():
+    assert SymLogScale(0.5).resolve((-1e6, 1e6)) == SymLogScale(0.5)
+    assert LinearScale().resolve((0.0, 1.0)) == LinearScale()
+
+
+@pytest.mark.parametrize("method", ["to_axis_scale", "to_color_norm", "minor_locator"])
+def test_unresolved_symlog_refuses_matplotlib(method):
+    with pytest.raises(ValueError, match="resolve"):
+        getattr(SymLogScale(None), method)()
+
+
+@pytest.mark.parametrize("scale", [SymLogScale(None), SymLogScale(0.1)])
+def test_symlog_bin_edges_uniform_in_transformed_space(scale):
+    edges = scale.get_bin_edges(-20.0, 300.0, 16)
+    assert len(edges) == 17 and edges[0] == pytest.approx(-20.0) and edges[-1] == pytest.approx(300.0)
+    assert np.all(np.diff(edges) > 0)
+    transformed = scale.resolve((-20.0, 300.0)).to_axis_scale().get_transform().transform(edges)
+    assert np.allclose(np.diff(transformed), np.diff(transformed)[0])
