@@ -75,7 +75,7 @@ def test_boundary_log_plain_from_nearest_major():
 
 def test_boundary_log_power_from_nearest_major():
     plan = plan_ticks(spec(scale=LogScale(), lower=1.0, upper=37000))
-    assert plan.majors == (1.0, 1000.0) and _boundary_texts(plan) == [r"$\mathdefault{3.70\times10^{4}}$"]  # nearest "10³" has place 3
+    assert plan.majors == (1.0, 1000.0) and _boundary_texts(plan) == [r"$\mathdefault{3.7\times10^{4}}$"]  # nearest "10³" has 1 significant figure
 
 
 def test_boundary_dropped_when_it_collides():  # length 400 picks 0.1 steps, so "0.3" sits at the edge where "0.30" would go
@@ -152,3 +152,24 @@ def test_needed_length_gives_up_on_labels_that_never_fit():
     with pytest.warns(UserWarning, match="never fit"):
         needed = _needed_length(spec(), [0.5, 0.5], [6.0, 6.0])  # one position: no length separates them
     assert 0 < needed < float("inf")
+
+
+def test_log_boundary_has_one_more_significant_figure_than_nearest_major():
+    plan = plan_ticks(spec(scale=LogScale(), lower=3.2e-7, upper=1e3))
+    assert plan.majors == (1e-5, 1.0) and _boundary_texts(plan) == [r"$\mathdefault{3.2\times10^{-7}}$"]  # nearest "10⁻⁵"; the upper one doesn't fit
+
+
+def test_log_boundary_plain_form_counts_significant_figures():
+    plan = plan_ticks(spec(scale=LogScale(), lower=0.0013, upper=7))
+    assert plan.majors == (0.01, 0.1, 1.0) and _boundary_texts(plan) == ["0.0013", "7.0"]
+
+
+def test_log_boundary_never_reads_zero():
+    plan = plan_ticks(spec(scale=LogScale(), lower=1e-30, upper=1e30, length=100))
+    assert "0" not in _boundary_texts(plan) and plan.boundaries
+
+
+def test_symlog_boundary_rule_by_region():
+    plan = plan_ticks(spec(scale=SymLogScale(1.0), lower=0.2, upper=50))
+    # 0.2 is in the linear region: one place finer than "1"; 50 is on the log side: one more significant figure than "30"
+    assert plan.majors == (1.0, 3.0, 10.0, 30.0) and _boundary_texts(plan) == ["0.2", "50"]

@@ -1,6 +1,6 @@
 import pytest
 
-from lib.plotting.tick_format import boundary_text, decimals, label_place, linear_labels, log_labels
+from lib.plotting.tick_format import boundary_text, decimals, label_place, linear_labels, log_boundary_text, log_labels, significant_figures
 
 P = lambda body: rf"$\mathdefault{{{body}}}$"
 
@@ -82,3 +82,26 @@ def test_boundary_text(value, place, kwargs, text):
 
 def test_boundary_mantissa():
     assert boundary_text(37000, 4, log_form="power")[1] == "3.7"
+
+
+@pytest.mark.parametrize(("text", "n"), [("30", 1), ("3", 1), ("0.01", 1), ("1.0", 2), ("0.30", 2), ("−1.5", 2), ("100", 1), ("0", None), (P(r"3\times10^{4}"), 1), (P("10^{-5}"), 1), (P(r"2.5\times10^{4}"), 2)])
+def test_significant_figures(text, n):
+    assert significant_figures(text) == n
+
+
+@pytest.mark.parametrize(
+    ("value", "n", "log_form", "text"),
+    [
+        (47300, 2, "power", P(r"4.7\times10^{4}")),
+        (3.2e-7, 2, "power", P(r"3.2\times10^{-7}")),
+        (-37000, 2, "power", P(r"−3.7\times10^{4}")),
+        (99600, 2, "power", P(r"1.0\times10^{5}")),
+        (0.0013, 2, "plain", "0.0013"),
+        (47.3, 2, "plain", "47"),
+        (473, 2, "plain", "470"),
+        (7, 2, "plain", "7.0"),
+        (9.96, 2, "plain", "10"),
+    ],
+)
+def test_log_boundary_text(value, n, log_form, text):
+    assert log_boundary_text(value, n, log_form=log_form)[0] == text

@@ -48,6 +48,17 @@ def label_place(text: str) -> int | None:
     return len(digits) - len(digits.rstrip("0"))
 
 
+def significant_figures(text: str) -> int | None:
+    """How many significant figures the label has, as written (an integer's trailing zeros aren't significant, a decimal's are). For ×10ᵉ labels, the mantissa's ("10ᵉ" has one). None for a bare "0"."""
+    power = _POWER_LABEL.search(text)
+    digits = (power["mantissa"] or "1") if power is not None else text.replace(_MINUS, "").replace("-", "")
+    if digits.strip("0.") == "":
+        return None
+    if "." in digits:
+        return len(digits.replace(".", "").lstrip("0"))
+    return len(digits.strip("0"))
+
+
 def decimals(mantissa: str) -> int:
     return len(mantissa.partition(".")[2])
 
@@ -107,7 +118,7 @@ def linear_labels(values: Sequence[float], lower: float, upper: float, pinned_ex
 
 
 def boundary_text(value: float, place: int, *, log_form: Literal["plain", "power"] | None, offset: float = 0.0, exponent: int = 0) -> tuple[str, str]:
-    """(text, mantissa) of a boundary tick's label, rounded to 10**(place − 1) with trailing zeros kept. `place` is in the label's own space: factored for linear (`log_form=None`: the value is factored as (value − offset) / 10**exponent), the value's for log/symlog."""
+    """(text, mantissa) of a boundary tick's label, rounded to 10**(place − 1) with trailing zeros kept. `place` is in the label's own space: factored for linear (`log_form=None`: the value is factored as (value − offset) / 10**exponent), the value's for symlog's linear region. Log sides use `log_boundary_text`."""
     step = place - 1
     if log_form == "power":
         rounded = float(f"{round(value, -step):.{_SIG_DIGITS - 1}e}")
@@ -119,4 +130,14 @@ def boundary_text(value: float, place: int, *, log_form: Literal["plain", "power
     rounded = float(f"{round(shown, -step):.{_SIG_DIGITS - 1}e}")
     body = f"{abs(rounded):.{max(0, -step)}f}"
     text = _minus(("-" if rounded < 0 else "") + body)
+    return text, text
+
+
+def log_boundary_text(value: float, significant: int, *, log_form: Literal["plain", "power"]) -> tuple[str, str]:
+    """(text, mantissa) of a boundary tick's label on a log side, with `significant` figures counted in the value's own decade, trailing zeros kept."""
+    mantissa, exp = _split_scientific(value, significant - 1)
+    sign = "-" if value < 0 else ""
+    if log_form == "power":
+        return _power_text(sign, mantissa, exp), mantissa
+    text = _minus(sign + f"{float(f'{mantissa}e{exp}'):.{max(0, significant - 1 - exp)}f}")
     return text, text

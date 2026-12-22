@@ -8,8 +8,8 @@ from dataclasses import dataclass, replace
 from typing import Literal
 
 from lib.plotting.tick_candidates import Candidate, candidates
-from lib.plotting.tick_format import boundary_text, label_place
-from lib.scale import Scale
+from lib.plotting.tick_format import boundary_text, label_place, log_boundary_text, significant_figures
+from lib.scale import LogScale, Scale, SymLogScale
 
 TICK_LABEL_MIN_GAP = 2.0
 """Points between neighboring labels on a row."""
@@ -146,6 +146,14 @@ def _choose(scored: Sequence[_Scored]) -> _Scored:
     return sparsest(scored)
 
 
+def _on_log_side(scale: Scale, value: float) -> bool:
+    """Whether `value` lies where the scale is logarithmic: everywhere on a log scale, beyond the threshold on symlog.
+    A boundary there gets one more significant figure than its nearest major, rather than one more decimal place."""
+    if isinstance(scale, LogScale):
+        return True
+    return isinstance(scale, SymLogScale) and abs(value) > scale.linear_threshold
+
+
 def plan_ticks(spec: AxisSpec) -> TickPlan:
     scored = [_score(spec, c) for c in candidates(spec.scale, spec.lower, spec.upper, spec.pinned_exponent)]
     if not scored:
@@ -160,6 +168,7 @@ def plan_ticks(spec: AxisSpec) -> TickPlan:
     places = [label_place(t) for t in candidate.texts]
     known = [p for p in places if p is not None]
     fallback = min(known) if known else 0  # a bare "0" has no place of its own
+    most_figures = max((f for t in candidate.texts if (f := significant_figures(t)) is not None), default=1)  # nor figures
     insets = _insets(spec)
     major_positions = [f * spec.length for f in chosen.fractions]
     for value in (spec.lower, spec.upper):
@@ -167,8 +176,12 @@ def plan_ticks(spec: AxisSpec) -> TickPlan:
         if any(abs(position - p) <= TICK_LABEL_MIN_GAP for p in major_positions):
             continue  # a major already marks this end; its boundary would be a duplicate
         nearest = min(range(len(major_positions)), key=lambda i: abs(major_positions[i] - position))
-        place = places[nearest]
-        text, _ = boundary_text(value, fallback if place is None else place, log_form=candidate.log_form, offset=candidate.offset, exponent=candidate.exponent)
+        if candidate.log_form is not None and _on_log_side(spec.scale, value):
+            figures = significant_figures(candidate.texts[nearest])
+            text, _ = log_boundary_text(value, (most_figures if figures is None else figures) + 1, log_form=candidate.log_form)
+        else:
+            place = places[nearest]
+            text, _ = boundary_text(value, fallback if place is None else place, log_form=candidate.log_form, offset=candidate.offset, exponent=candidate.exponent)
         extent = _extent(spec, text)
         box = (_tucked(position, extent, spec.length, insets), extent)
         for row in (0, 1) if spec.horizontal else (0,):
