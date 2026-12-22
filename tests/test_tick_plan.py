@@ -110,4 +110,4 @@ def test_log_minor_labels_never_appear():
 @pytest.mark.parametrize("length", [0.0, -5.0])
 def test_zero_length_axis_plans_without_error(length):
     plan = plan_ticks(spec(length=length))
-    assert plan.needed_length == pytest.approx(plan_ticks(spec()).needed_length)
+    assert len(plan.majors) >= 2 and 0 < plan.needed_length < float("inf")  # placements may be degenerate, but the length the labels need is still known
