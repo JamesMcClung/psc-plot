@@ -7,7 +7,7 @@ from dataclasses import dataclass, replace
 from typing import Literal
 
 from lib.plotting.tick_candidates import Candidate, candidates
-from lib.plotting.tick_format import boundary_text, significant_digits
+from lib.plotting.tick_format import boundary_text, label_place
 from lib.scale import Scale
 
 TICK_LABEL_MIN_GAP = 2.0
@@ -148,14 +148,18 @@ def plan_ticks(spec: AxisSpec) -> TickPlan:
     rows: dict[int, list[tuple[float, float]]] = {0: list(boxes), 1: []}
 
     boundaries: list[float] = []
-    digits = max(significant_digits(m) for m in candidate.mantissas) + 1
+    places = [label_place(t) for t in candidate.texts]
+    known = [p for p in places if p is not None]
+    fallback = min(known) if known else 0  # a bare "0" has no place of its own
     insets = _insets(spec)
     major_positions = [f * spec.length for f in chosen.fractions]
     for value in (spec.lower, spec.upper):
         position = axis_position(spec, value)
         if any(abs(position - p) <= TICK_LABEL_MIN_GAP for p in major_positions):
             continue  # a major already marks this end; its boundary would be a duplicate
-        text, _ = boundary_text(value, digits, log_form=candidate.log_form, offset=candidate.offset, exponent=candidate.exponent)
+        nearest = min(range(len(major_positions)), key=lambda i: abs(major_positions[i] - position))
+        place = places[nearest]
+        text, _ = boundary_text(value, fallback if place is None else place, log_form=candidate.log_form, offset=candidate.offset, exponent=candidate.exponent)
         extent = _extent(spec, text)
         box = (_tucked(position, extent, spec.length, insets), extent)
         for row in (0, 1) if spec.horizontal else (0,):

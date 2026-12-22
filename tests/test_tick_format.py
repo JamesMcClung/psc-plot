@@ -1,11 +1,16 @@
 import pytest
 
-from lib.plotting.tick_format import boundary_text, decimals, linear_labels, log_labels, significant_digits
+from lib.plotting.tick_format import boundary_text, decimals, label_place, linear_labels, log_labels
+
+P = lambda body: rf"$\mathdefault{{{body}}}$"
 
 
-@pytest.mark.parametrize(("mantissa", "n"), [("0.30", 2), ("47", 2), ("200", 1), ("10", 1), ("1.5", 2), ("0", 1), ("0.05", 1), ("−3", 1)])
-def test_significant_digits(mantissa, n):
-    assert significant_digits(mantissa) == n
+@pytest.mark.parametrize(
+    ("text", "place"),
+    [("30", 1), ("3", 0), ("0.5", -1), ("1.0", -1), ("0.25", -2), ("−30", 1), ("0", None), ("0.0", -1), (P(r"3\times10^{4}"), 4), (P("10^{4}"), 4), (P(r"2.5\times10^{4}"), 3), (P("10^{-5}"), -5), (P(r"−3\times10^{-5}"), -5)],
+)
+def test_label_place(text, place):
+    assert label_place(text) == place
 
 
 @pytest.mark.parametrize(("mantissa", "n"), [("0.30", 2), ("47", 0), ("1.5", 1), ("−0.125", 3)])
@@ -54,19 +59,26 @@ def test_linear_labels_plain():
 
 
 @pytest.mark.parametrize(
-    ("value", "digits", "kwargs", "text"),
+    ("value", "place", "kwargs", "text"),
     [
-        (0.300288, 2, {"log_form": None}, "0.30"),
-        (47.3, 2, {"log_form": "plain"}, "47"),
-        (37000, 2, {"log_form": "power"}, r"$\mathdefault{3.7\times10^{4}}$"),
-        (1200.27, 2, {"log_form": None, "offset": 1200.0}, "0.27"),
-        (2.7e-5, 2, {"log_form": None, "exponent": -5}, "2.7"),
-        (-47.3, 2, {"log_form": "plain"}, "−47"),
+        (47.3, 1, {"log_form": "plain"}, "47"),
+        (-47.3, 1, {"log_form": "plain"}, "−47"),
+        (0.2513, -1, {"log_form": None}, "0.25"),
+        (0.300288, -1, {"log_form": None}, "0.30"),
+        (-0.0103, -1, {"log_form": None}, "−0.01"),
+        (37000, 4, {"log_form": "power"}, P(r"3.7\times10^{4}")),
+        (47300, 4, {"log_form": "power"}, P(r"4.7\times10^{4}")),
+        (-0.0047, -2, {"log_form": "plain"}, "−0.005"),
+        (1200.327, -1, {"log_form": None, "offset": 1200.0}, "0.33"),
+        (2.7e-5, 0, {"log_form": None, "exponent": -5}, "2.7"),
+        (123456, 4, {"log_form": None}, "123000"),
+        (99600, 4, {"log_form": "power"}, P(r"1.00\times10^{5}")),
+        (0.001, -1, {"log_form": None}, "0.00"),
     ],
 )
-def test_boundary_text(value, digits, kwargs, text):
-    assert boundary_text(value, digits, **kwargs)[0] == text
+def test_boundary_text(value, place, kwargs, text):
+    assert boundary_text(value, place, **kwargs)[0] == text
 
 
 def test_boundary_mantissa():
-    assert boundary_text(37000, 2, log_form="power")[1] == "3.7"
+    assert boundary_text(37000, 4, log_form="power")[1] == "3.7"

@@ -3,6 +3,7 @@
 Texts come with their mantissas (the bare number part), which is what the precision rules count."""
 
 import math
+import re
 from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Literal
@@ -30,14 +31,21 @@ def _minus(text: str) -> str:
     return text.replace("-", _MINUS) if mpl.rcParams["axes.unicode_minus"] else text
 
 
-def significant_digits(mantissa: str) -> int:
-    """An integer's trailing zeros aren't significant; a decimal's are. "0" counts 1."""
-    digits = mantissa.replace(_MINUS, "").replace("-", "")
+_POWER_LABEL = re.compile(r"(?:(?P<mantissa>[\d.]+)\\times)?10\^\{(?P<exponent>[-\d]+)\}")
+
+
+def label_place(text: str) -> int | None:
+    """The power of ten of the label's last significant digit, as written (an integer's trailing zeros aren't significant, a decimal's are). For ×10ᵉ labels it's in value space: e plus the mantissa's place. None for a bare "0", which has no place of its own."""
+    power = _POWER_LABEL.search(text)
+    if power is not None:
+        mantissa = power["mantissa"] or "1"
+        return int(power["exponent"]) + (-len(mantissa.partition(".")[2]) if "." in mantissa else 0)
+    digits = text.replace(_MINUS, "").replace("-", "")
+    if digits == "0":
+        return None
     if "." in digits:
-        digits = digits.replace(".", "").lstrip("0")
-    else:
-        digits = digits.strip("0")
-    return max(1, len(digits))
+        return -len(digits.partition(".")[2])
+    return len(digits) - len(digits.rstrip("0"))
 
 
 def decimals(mantissa: str) -> int:
@@ -48,11 +56,6 @@ def _split_scientific(value: float, precision: int) -> tuple[str, int]:
     """(unsigned mantissa digits with `precision` decimals, exponent) of |value|."""
     mantissa, _, exponent = f"{abs(value):.{precision}e}".partition("e")
     return mantissa, int(exponent)
-
-
-def _plain(value: float, digits: int) -> str:
-    """|value| to `digits` significant digits, trailing zeros kept."""
-    return np.format_float_positional(abs(value), precision=digits, unique=False, fractional=False, trim="k").rstrip(".")
 
 
 def _power_text(sign: str, mantissa: str, exponent: int) -> str:
@@ -103,14 +106,17 @@ def linear_labels(values: Sequence[float], lower: float, upper: float, pinned_ex
     return LinearLabels(texts, list(texts), offset, exponent, formatter.get_offset())
 
 
-def boundary_text(value: float, digits: int, *, log_form: Literal["plain", "power"] | None, offset: float = 0.0, exponent: int = 0) -> tuple[str, str]:
-    """(text, mantissa) of a boundary tick's label, to `digits` significant digits. `log_form=None` is linear: the value is factored as (value − offset) / 10**exponent."""
+def boundary_text(value: float, place: int, *, log_form: Literal["plain", "power"] | None, offset: float = 0.0, exponent: int = 0) -> tuple[str, str]:
+    """(text, mantissa) of a boundary tick's label, rounded to 10**(place − 1) with trailing zeros kept. `place` is in the label's own space: factored for linear (`log_form=None`: the value is factored as (value − offset) / 10**exponent), the value's for log/symlog."""
+    step = place - 1
     if log_form == "power":
-        if value == 0:
+        rounded = float(f"{round(value, -step):.{_SIG_DIGITS - 1}e}")
+        if rounded == 0:
             return "0", "0"
-        mantissa, exp = _split_scientific(value, digits - 1)
-        return _power_text("-" if value < 0 else "", mantissa, exp), mantissa
+        mantissa, exp = _split_scientific(rounded, max(0, math.floor(math.log10(abs(rounded)) + 1e-9) - step))
+        return _power_text("-" if rounded < 0 else "", mantissa, exp), mantissa
     shown = value if log_form == "plain" else (value - offset) / 10.0**exponent
-    shown = float(f"{shown:.{_SIG_DIGITS - 1}e}")
-    text = "0" if shown == 0 else _minus(("-" if shown < 0 else "") + _plain(shown, digits))
+    rounded = float(f"{round(shown, -step):.{_SIG_DIGITS - 1}e}")
+    body = f"{abs(rounded):.{max(0, -step)}f}"
+    text = _minus(("-" if rounded < 0 else "") + body)
     return text, text

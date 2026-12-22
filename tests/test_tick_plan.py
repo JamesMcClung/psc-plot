@@ -54,9 +54,28 @@ def test_flush_end_insets_by_half_gap():
     assert first.center - 6.0 * len(first.text) / 2 == pytest.approx(TICK_LABEL_MIN_GAP / 2)
 
 
-def test_boundary_label_one_more_significant_digit():
-    plan = plan_ticks(spec(upper=0.27, length=300))  # majors "0.0", "0.1", "0.2": 1 digit each, so the edge gets 2
-    assert [l.text for l in plan.labels if l.kind == "boundary" and l.value == 0.27] == ["0.27"]
+def _boundary_texts(plan):
+    return [l.text for l in plan.labels if l.kind == "boundary"]
+
+
+def test_boundary_one_digit_finer_than_nearest_major_linear():
+    plan = plan_ticks(spec(upper=0.2513))
+    assert plan.majors == (0.0, 0.1, 0.2) and _boundary_texts(plan) == ["0.25"]  # nearest major "0.2" has place -1
+
+
+def test_boundary_nearest_major_is_by_position_not_finest():
+    plan = plan_ticks(spec(lower=-0.0103, upper=1.0))
+    assert plan.majors == (0.0, 0.5, 1.0) and _boundary_texts(plan) == ["−0.01"]
+
+
+def test_boundary_log_plain_from_nearest_major():
+    plan = plan_ticks(spec(scale=LogScale(), lower=1.0, upper=47.3))
+    assert plan.majors == (1.0, 3.0, 10.0, 30.0) and _boundary_texts(plan) == ["47"]  # nearest "30" has place 1
+
+
+def test_boundary_log_power_from_nearest_major():
+    plan = plan_ticks(spec(scale=LogScale(), lower=1.0, upper=37000))
+    assert plan.majors == (1.0, 1000.0) and _boundary_texts(plan) == [r"$\mathdefault{3.70\times10^{4}}$"]  # nearest "10³" has place 3
 
 
 def test_boundary_dropped_when_it_collides():  # length 400 picks 0.1 steps, so "0.3" sits at the edge where "0.30" would go
