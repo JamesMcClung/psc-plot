@@ -1,8 +1,13 @@
 """`lib.scale`: symlog's C¹ transition, automatic threshold, `resolve`, and bin edges."""
 
+import math
+
 import numpy as np
 import pytest
+from conftest import CONFIG_2D
 
+from lib.parsing.parse import parse_args
+from lib.run.compile import compile_plot_pipeline
 from lib.scale import LinearScale, SymLogScale, auto_linear_threshold
 
 
@@ -66,3 +71,27 @@ def test_symlog_bin_edges_uniform_in_transformed_space(scale):
     assert np.all(np.diff(edges) > 0)
     transformed = scale.resolve((-20.0, 300.0)).to_axis_scale().get_transform().transform(edges)
     assert np.allclose(np.diff(transformed), np.diff(transformed)[0])
+
+
+def _plot(args: str):
+    plot = compile_plot_pipeline(parse_args(args.split()), CONFIG_2D).run_plot()
+    plot._initialize()
+    plot.fig.draw_without_rendering()
+    return plot
+
+
+@pytest.mark.parametrize(
+    ("args", "key"),
+    [
+        ("pfd hx_fc -i t=-1 --scale symlog -v y z", "hx_fc"),  # image color
+        ("pfd hx_fc --scale symlog -v y z", "hx_fc"),  # animated: global bounds
+        ("pfd hx_fc -i t=-1 --scale symlog -v y", "hx_fc"),  # 1D y axis
+        ("prt.i -i t=-1 --scale pz=symlog -cv y z color=pz", "pz"),  # scatter color
+    ],
+)
+def test_renderer_resolves_auto_symlog(args, key):
+    info = _plot(args).renderers[0].plot_info
+    scale = info.dim_scales[key]
+    assert scale == SymLogScale(auto_linear_threshold(*info.dim_bounds[key]))
+    assert math.log10(scale.linear_threshold).is_integer()
+
