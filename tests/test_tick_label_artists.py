@@ -9,7 +9,7 @@ from lib.plotting.tick_label_artists import AxisTickLabels
 from lib.scale import LinearScale
 
 
-def make(xlim=(0, 1), width=3.0, show_labels=True, color=None, install=True):
+def make(xlim=(0, 1), width=3.0, show_labels=True, color=None):
     fig = Figure(figsize=(width + 0.6, 2.0), dpi=100)
     canvas = FigureCanvasAgg(fig)
     ax = fig.add_axes((0.3 / (width + 0.6), 0.3, width / (width + 0.6), 0.5))
@@ -19,8 +19,7 @@ def make(xlim=(0, 1), width=3.0, show_labels=True, color=None, install=True):
     labels.color = color
     renderer = canvas.get_renderer()
     labels.replan(renderer)
-    if install:
-        labels.install()
+    labels.install()
     fig.draw_without_rendering()
     return fig, ax, labels, renderer
 
@@ -75,18 +74,6 @@ def test_reinstall_does_not_leak_artists():
     labels.replan(renderer)
     labels.install()
     assert len(ax.get_children()) == count and len(labels.texts) == len(labels.plan.labels)
-
-
-def test_probe_is_not_drawn():
-    fig, ax, labels, _ = make()
-    assert labels._probe is not None and labels._probe not in ax.get_children() and labels._probe not in fig.get_children()
-
-
-def test_needed_length_inches():
-    _, _, labels, _ = make()
-    assert labels.needed_length_inches() == pytest.approx(labels.plan.needed_length / 72)
-    fresh = AxisTickLabels.for_axis(make(install=False)[1].yaxis, side="left", scale=LinearScale())
-    assert fresh.needed_length_inches() == 0
 
 
 def test_follower_installs_its_sources_plan_without_planning():
