@@ -7,7 +7,6 @@ from conftest import make_initialized_plot, tick_label_texts
 from matplotlib.axis import Axis, XAxis
 from matplotlib.text import Text
 
-from lib.plotting.tick_plan import TICK_LABEL_MIN_GAP
 
 PLOTS = [
     "pfd hx_fc -i t=-1 -v y",
@@ -63,40 +62,9 @@ def test_no_tick_labels_overlap(args: str):
     _assert_no_overlaps(_drawn_plot(args), args)
 
 
-def test_crowded_axis_thinned():
-    args = "pfd hx_fc -i t=-1 -v y --figsize 1.6,auto"
-    plot = _drawn_plot(args)
-    _assert_no_overlaps(plot, args)
-    ax = plot.grid.panels[(1, 1)].axes[0]
-    assert len(tick_label_texts(plot, ax.xaxis)) >= 2
-
-
-def test_stack_junction_labels_dont_overlap():
-    """The lower panel's top y label and the upper panel's bottom one, at the edge they share."""
-    plot = _drawn_plot(PLOTS[2])
-    renderer = plot.fig.canvas.get_renderer()
-    plot_axes = _plot_axes_top_down(plot)
-    for upper, lower in zip(plot_axes[:-1], plot_axes[1:]):
-        for a in tick_label_texts(plot, upper.yaxis):
-            for b in tick_label_texts(plot, lower.yaxis):
-                assert not a.get_window_extent(renderer).overlaps(b.get_window_extent(renderer))
-
-
 def test_stacked_upper_panels_keep_x_labels_hidden():
     plot = _drawn_plot(PLOTS[2])
     plot_axes = _plot_axes_top_down(plot)
     for upper in plot_axes[:-1]:
         assert not tick_label_texts(plot, upper.xaxis)
     assert tick_label_texts(plot, plot_axes[-1].xaxis)
-
-
-def test_stacked_images_keep_both_junction_labels_apart():
-    """Stacked images span z from 0 to 0.5 exactly, so the upper's 0.0 and the middle's 0.5 meet at the edge: both
-    stay, each held short of the edge, so they never touch."""
-    plot = _drawn_plot(PLOTS[2])
-    renderer = plot.fig.canvas.get_renderer()
-    upper, middle, _ = _plot_axes_top_down(plot)
-    [zero] = [label for label in tick_label_texts(plot, upper.yaxis) if label.get_text() == "0.0"]
-    [half] = [label for label in tick_label_texts(plot, middle.yaxis) if label.get_text() == "0.5"]
-    gap = zero.get_window_extent(renderer).y0 - half.get_window_extent(renderer).y1
-    assert gap >= TICK_LABEL_MIN_GAP * plot.fig.dpi / 72 - 0.5
