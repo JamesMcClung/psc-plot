@@ -1,6 +1,4 @@
-"""Tick label text for the tick planner: log/symlog and linear majors, and boundary ticks.
-
-Majors' texts come with their mantissas (the bare number part), which is what the precision rules count."""
+"""Tick label text for the tick planner: log/symlog and linear majors, and boundary ticks."""
 
 import math
 import re
@@ -35,24 +33,25 @@ def _minus(text: str) -> str:
 _POWER_LABEL = re.compile(r"(?:(?P<mantissa>[\d.]+)\\times)?10\^\{(?P<exponent>[-\d]+)\}")
 
 
-def label_place(text: str) -> int | None:
-    """The power of ten of the label's last significant digit, as written (an integer's trailing zeros aren't significant, a decimal's are). For ×10ᵉ labels it's in value space: e plus the mantissa's place. None for a bare "0", which has no place of its own."""
+def _digits(text: str) -> tuple[str, int]:
+    """The label's unsigned digits as written (a ×10ᵉ label's mantissa; "1" for a bare 10ᵉ), and that e (0 if none)."""
     power = _POWER_LABEL.search(text)
     if power is not None:
-        mantissa = power["mantissa"] or "1"
-        return int(power["exponent"]) + (-len(mantissa.partition(".")[2]) if "." in mantissa else 0)
-    digits = text.replace(_MINUS, "").replace("-", "")
+        return power["mantissa"] or "1", int(power["exponent"])
+    return text.replace(_MINUS, "").replace("-", ""), 0
+
+
+def label_place(text: str) -> int | None:
+    """The power of ten of the label's last significant digit, as written (an integer's trailing zeros aren't significant, a decimal's are), in value space. None for a bare "0", which has no place of its own."""
+    digits, exponent = _digits(text)
     if digits == "0":
         return None
-    if "." in digits:
-        return -len(digits.partition(".")[2])
-    return len(digits) - len(digits.rstrip("0"))
+    return exponent + (-len(digits.partition(".")[2]) if "." in digits else len(digits) - len(digits.rstrip("0")))
 
 
 def significant_figures(text: str) -> int | None:
     """How many significant figures the label has, as written (an integer's trailing zeros aren't significant, a decimal's are). For ×10ᵉ labels, the mantissa's ("10ᵉ" has one). None for a bare "0"."""
-    power = _POWER_LABEL.search(text)
-    digits = (power["mantissa"] or "1") if power is not None else text.replace(_MINUS, "").replace("-", "")
+    digits, _ = _digits(text)
     if digits.strip("0.") == "":
         return None
     if "." in digits:
@@ -60,8 +59,9 @@ def significant_figures(text: str) -> int | None:
     return len(digits.strip("0"))
 
 
-def decimals(mantissa: str) -> int:
-    return len(mantissa.partition(".")[2])
+def decimals(text: str) -> int:
+    """Decimal places the label's digits have (a ×10ᵉ label's mantissa's)."""
+    return len(_digits(text)[0].partition(".")[2])
 
 
 def _split_scientific(value: float, precision: int) -> tuple[str, int]:
@@ -75,25 +75,20 @@ def _power_text(sign: str, mantissa: str, exponent: int) -> str:
     return rf"$\mathdefault{{{_minus(sign)}{body}}}$"
 
 
-def log_labels(values: Sequence[float]) -> tuple[list[str], list[str]]:
-    """(texts, mantissas) for one axis's majors. All are plain numbers if every non-zero one has |exponent| <= 2, else all ×10ᵏ."""
+def log_labels(values: Sequence[float]) -> list[str]:
+    """Texts for one axis's majors. All are plain numbers if every non-zero one has |exponent| <= 2, else all ×10ᵏ."""
     parts = [(("-" if v < 0 else ""), *_split_scientific(v, _SIG_DIGITS - 1)) if v != 0 else None for v in values]
     stripped = [None if p is None else (p[0], p[1].rstrip("0").rstrip("."), p[2]) for p in parts]
     plain = all(p is None or abs(p[2]) <= _MAX_PLAIN_EXPONENT for p in stripped)
     texts: list[str] = []
-    mantissas: list[str] = []
     for v, p in zip(values, stripped):
         if p is None:
             texts.append("0")
-            mantissas.append("0")
         elif plain:
-            text = _minus(p[0] + np.format_float_positional(float(f"{abs(v):.{_SIG_DIGITS - 1}e}"), trim="-"))
-            texts.append(text)
-            mantissas.append(text)
+            texts.append(_minus(p[0] + np.format_float_positional(float(f"{abs(v):.{_SIG_DIGITS - 1}e}"), trim="-")))
         else:
             texts.append(_power_text(*p))
-            mantissas.append(p[1])
-    return texts, mantissas
+    return texts
 
 
 def linear_labels(values: Sequence[float], lower: float, upper: float, pinned_exponent: int | None) -> LinearLabels:

@@ -53,15 +53,15 @@ def _increasing(values: Sequence[float]) -> bool:
     return all(a < b for a, b in zip(values, values[1:]))
 
 
-def _max_decimals(mantissas: Sequence[str]) -> int:
-    return max((decimals(m) for m in mantissas), default=0)
+def _max_decimals(texts: Sequence[str]) -> int:
+    return max((decimals(t) for t in texts), default=0)
 
 
 def _log_candidate(majors: Sequence[float], minor_rule: MinorRule) -> Candidate:
-    texts, mantissas = log_labels(majors)
+    texts = log_labels(majors)
     # log_labels decides the axis form over all values; it shows in the texts (only the power form is math text).
     log_form = "power" if any(t.startswith("$") for t in texts) else "plain"
-    return Candidate(tuple(majors), minor_rule, tuple(texts), _max_decimals(mantissas), log_form)
+    return Candidate(tuple(majors), minor_rule, tuple(texts), _max_decimals(texts), log_form)
 
 
 def _linear_candidate(majors: Sequence[float], minor_rule: MinorRule, lower: float, upper: float, pinned_exponent: int | None) -> Candidate:

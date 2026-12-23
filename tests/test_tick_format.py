@@ -13,34 +13,33 @@ def test_label_place(text, place):
     assert label_place(text) == place
 
 
-@pytest.mark.parametrize(("mantissa", "n"), [("0.30", 2), ("47", 0), ("1.5", 1), ("−0.125", 3)])
-def test_decimals(mantissa, n):
-    assert decimals(mantissa) == n
+@pytest.mark.parametrize(("text", "n"), [("0.30", 2), ("47", 0), ("1.5", 1), ("−0.125", 3), (r"$\mathdefault{2.5\times10^{4}}$", 1), (r"$\mathdefault{10^{-5}}$", 0)])
+def test_decimals(text, n):
+    assert decimals(text) == n
 
 
 def test_log_labels_plain_when_small_exponents():
-    assert log_labels([0.03, 0.3, 3, 30, 300])[0] == ["0.03", "0.3", "3", "30", "300"]
+    assert log_labels([0.03, 0.3, 3, 30, 300]) == ["0.03", "0.3", "3", "30", "300"]
 
 
 def test_log_labels_power_form_for_whole_axis():
-    texts, mantissas = log_labels([10, 1000, 1e5])
-    assert texts == [r"$\mathdefault{10^{1}}$", r"$\mathdefault{10^{3}}$", r"$\mathdefault{10^{5}}$"] and mantissas == ["1", "1", "1"]
+    assert log_labels([10, 1000, 1e5]) == [r"$\mathdefault{10^{1}}$", r"$\mathdefault{10^{3}}$", r"$\mathdefault{10^{5}}$"]
 
 
 def test_log_labels_power_form_mantissa():
-    assert log_labels([3e4, 1e5])[0][0] == r"$\mathdefault{3\times10^{4}}$"
+    assert log_labels([3e4, 1e5])[0] == r"$\mathdefault{3\times10^{4}}$"
 
 
 def test_log_labels_power_form_negative_exponent():
-    assert log_labels([1e-5, 3e-5])[0] == [r"$\mathdefault{10^{-5}}$", r"$\mathdefault{3\times10^{-5}}$"]
+    assert log_labels([1e-5, 3e-5]) == [r"$\mathdefault{10^{-5}}$", r"$\mathdefault{3\times10^{-5}}$"]
 
 
 def test_log_labels_float_noise():
-    assert log_labels([0.30000000000000004])[0] == ["0.3"]
+    assert log_labels([0.30000000000000004]) == ["0.3"]
 
 
 def test_log_labels_negative_and_zero():  # symlog
-    assert log_labels([-30, 0, 30])[0] == ["−30", "0", "30"]
+    assert log_labels([-30, 0, 30]) == ["−30", "0", "30"]
 
 
 def test_linear_labels_offset():
