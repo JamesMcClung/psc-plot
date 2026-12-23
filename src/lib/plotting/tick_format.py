@@ -12,6 +12,8 @@ import matplotlib as mpl
 import numpy as np
 from matplotlib.ticker import ScalarFormatter
 
+from lib.latex import float_to_latex_str
+
 _MINUS = "\N{MINUS SIGN}"
 _MAX_PLAIN_EXPONENT = 2
 _SIG_DIGITS = 12
@@ -115,6 +117,14 @@ def linear_labels(values: Sequence[float], lower: float, upper: float, pinned_ex
             exponent = round(math.log10(abs((v - offset) / label)))
             break
     return LinearLabels(texts, offset, exponent, formatter.get_offset())
+
+
+def factored_text(offset: float, exponent: int) -> str:
+    """What the tick labels have factored out of them, e.g. `×10⁻⁵ +1200`: values are label × 10**exponent + offset."""
+    multiplier = f"$\\times 10^{{{exponent}}}$" if exponent else ""
+    # In full, since the labels are counted from it; 12 significant digits drop only float noise like 123456.20000000001.
+    shift = f"${'+' if offset > 0 else ''}{float_to_latex_str(offset, '.12g')}$" if offset else ""
+    return " ".join(part for part in [multiplier, shift] if part)
 
 
 def boundary_text(value: float, place: int, *, log_form: Literal["plain", "power"] | None, offset: float = 0.0, exponent: int = 0) -> str:

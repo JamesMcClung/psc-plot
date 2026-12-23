@@ -16,7 +16,6 @@ from matplotlib.projections import PolarAxes
 from matplotlib.text import Text
 from matplotlib.transforms import Bbox, ScaledTranslation
 
-from lib.latex import float_to_latex_str
 from lib.plotting import plt_util
 from lib.plotting.axis_id import AxId, AxIdPolar, AxIdXY
 from lib.plotting.bounds_setter import BoundsSetter
@@ -26,6 +25,7 @@ from lib.plotting.labeler import ColorbarLabeler, Labeler, SubjectLabeler, UnitL
 from lib.plotting.layout.colorbars import ColorbarAssignment, ColorKey
 from lib.plotting.plot_info import PlotInfo, PlotInfo2D, PlotInfoColor, PolarMeshInfo
 from lib.plotting.style import LEGEND_TEXT_SCALE, scaled_font_size
+from lib.plotting.tick_format import factored_text
 from lib.plotting.tick_label_artists import AxisTickLabels
 from lib.plotting.tick_plan import TickPlan
 from lib.plotting.ticks import ColorsBeneath, InwardTicks
@@ -77,11 +77,7 @@ class ColorbarText:
 
     def update_bottom(self, plan: TickPlan):
         """The multiplier and offset `plan` factored out of the tick labels."""
-        offset = plan.offset
-        multiplier = f"$\\times 10^{{{plan.exponent}}}$" if plan.exponent else ""
-        # In full, since the labels are counted from it; 12 significant digits drop only float noise like 123456.20000000001.
-        shift = f"${'+' if offset > 0 else ''}{float_to_latex_str(offset, '.12g')}$" if offset else ""
-        self.bottom.set_text(" ".join(part for part in [multiplier, shift] if part))
+        self.bottom.set_text(factored_text(plan.offset, plan.exponent))
 
 
 @dataclass(frozen=True)
