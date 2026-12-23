@@ -151,9 +151,9 @@ def test_flush_ends_inset_labels():
     upper, middle = plot.grid.panels[(1, 1)], plot.grid.panels[(1, 2)]
     junction = upper.axes[0].get_window_extent(renderer).y0
     lowest = min(text.get_window_extent(renderer).y0 for text in upper.tick_labels[upper.axes[0].yaxis].texts)
-    assert lowest - junction >= TICK_LABEL_MIN_GAP / 2 * plot.fig.dpi / 72 - 0.5
+    assert lowest - junction >= TICK_LABEL_MIN_GAP * plot.fig.dpi / 72 - 0.5
     highest = max(text.get_window_extent(renderer).y1 for text in middle.tick_labels[middle.axes[0].yaxis].texts)
-    assert middle.axes[0].get_window_extent(renderer).y1 - highest >= TICK_LABEL_MIN_GAP / 2 * plot.fig.dpi / 72 - 0.5
+    assert middle.axes[0].get_window_extent(renderer).y1 - highest >= TICK_LABEL_MIN_GAP * plot.fig.dpi / 72 - 0.5
 
 
 def test_side_by_side_junction_line_is_vertical():
