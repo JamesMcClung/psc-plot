@@ -29,6 +29,8 @@ BOUNDARY_COLOR = "0.35"
 """Boundary labels and their outer ticks: dark gray, to set them apart from the majors'."""
 _OFFSET_TEXT_PAD = 2.0
 """Points between the axes (or the labels) and the offset text."""
+COLORBAR_TEXT_PAD = 4.0
+"""Points between a colorbar and the texts hung off it: its label, and its offset text."""
 _ALIGNMENT: dict[str, tuple[str, str]] = {"bottom": ("center", "top"), "top": ("center", "bottom"), "left": ("right", "center"), "right": ("left", "center")}
 
 
@@ -69,10 +71,10 @@ class AxisTickLabels:
     _probe: Text | None = None
 
     @classmethod
-    def for_axis(cls, axis: Axis, *, scale: Scale, side: Side, pinned_exponent: int | None = None, show_offset_text: bool = True, colorbar: Colorbar | None = None) -> "AxisTickLabels":
+    def for_axis(cls, axis: Axis, *, scale: Scale, side: Side, pinned_exponent: int | None = None, colorbar: Colorbar | None = None) -> "AxisTickLabels":
         offset_text = Text(text="", clip_on=False)
         axis.axes.add_artist(offset_text)
-        labels = cls(axis, scale, side, pinned_exponent, offset_text, show_offset_text, colorbar=colorbar)
+        labels = cls(axis, scale, side, pinned_exponent, offset_text, colorbar=colorbar)
         # matplotlib places the axis label past its own tick labels' boxes, which are empty now: past ours instead.
         # The method is private, so a matplotlib without it would silently put axis labels over our texts.
         if not callable(getattr(Axis, "_get_tick_boxes_siblings", None)):
@@ -217,7 +219,15 @@ class AxisTickLabels:
         text.set_text(self.plan.offset_text if visible else "")
         text.set_fontproperties(self._font())
         text.set_color(self._color())
-        if self._horizontal:
+        if self.colorbar is not None:
+            # Off the bar's end, clear of the labels along it: past a horizontal bar's right end, below a vertical one's left edge.
+            pad_inches = COLORBAR_TEXT_PAD / 72
+            shift = ScaledTranslation(pad_inches, 0, fig.dpi_scale_trans) if self._horizontal else ScaledTranslation(0, -pad_inches, fig.dpi_scale_trans)
+            text.set_transform(ax.transAxes + shift)
+            text.set_position((1.0, 0.5) if self._horizontal else (0.0, 0.0))
+            text.set_ha("left")
+            text.set_va("center" if self._horizontal else "top")
+        elif self._horizontal:
             rows = 1 + max((label.row for label in self.plan.labels), default=0) if self.show_labels else 0
             below = self.side == "bottom"
             gap = ((pad + rows * row_height) if rows else _OFFSET_TEXT_PAD) / 72

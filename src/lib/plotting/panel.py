@@ -3,7 +3,6 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 import numpy as np
-from matplotlib import pyplot as plt
 from matplotlib.artist import Artist
 from matplotlib.axes import Axes
 from matplotlib.axis import Axis
@@ -11,7 +10,6 @@ from matplotlib.backend_bases import RendererBase
 from matplotlib.cm import ScalarMappable
 from matplotlib.colorbar import Colorbar
 from matplotlib.colors import to_rgba
-from matplotlib.font_manager import FontProperties
 from matplotlib.projections import PolarAxes
 from matplotlib.text import Text
 from matplotlib.transforms import Bbox, ScaledTranslation
@@ -25,8 +23,7 @@ from lib.plotting.labeler import ColorbarLabeler, Labeler, SubjectLabeler, UnitL
 from lib.plotting.layout.colorbars import ColorbarAssignment, ColorKey
 from lib.plotting.plot_info import PlotInfo, PlotInfo2D, PlotInfoColor, PolarMeshInfo
 from lib.plotting.style import LEGEND_TEXT_SCALE, scaled_font_size
-from lib.plotting.tick_label_artists import AxisTickLabels
-from lib.plotting.tick_plan import TickPlan
+from lib.plotting.tick_label_artists import COLORBAR_TEXT_PAD, AxisTickLabels
 from lib.plotting.ticks import ColorsBeneath, InwardTicks
 from lib.scale import LinearScale, Scale
 
@@ -34,7 +31,6 @@ type AxAndIdXY = tuple[Axes, AxIdXY]
 type AxAndId = tuple[Axes, AxIdXY] | tuple[PolarAxes, AxIdPolar]
 
 
-COLORBAR_TEXT_PAD = 4.0
 """Points between a colorbar's end and its text."""
 
 
@@ -50,33 +46,22 @@ def color_key(info: PlotInfoColor) -> ColorKey:
 
 @dataclass
 class ColorbarText:
-    """A colorbar's horizontal texts: its label above the bar, and its multiplier/offset below it. They hang off the
-    bar's left edge, in fixed units, so the bar can move and resize under them."""
+    """A colorbar's label, horizontal above the bar. It hangs off the bar in fixed units, so the bar can move and
+    resize under it. The multiplier/offset is its tick labels' offset text."""
 
     cbar: Colorbar
     top: Text
-    bottom: Text
 
     @staticmethod
     def create(cbar: Colorbar) -> ColorbarText:
-        """On a vertical bar, the label goes above it, from its left edge, and the multiplier below; on a horizontal
-        one, the label centered above and the multiplier at its right end."""
+        """Above a vertical bar from its left edge; centered above a horizontal one."""
         ax = cbar.ax
         fig = ax.get_figure(root=True)
         size = scaled_font_size("axes.labelsize")
         pad = COLORBAR_TEXT_PAD / 72
         x, ha = (0.5, "center") if cbar.orientation == "horizontal" else (0.0, "left")
         top = ax.text(x, 1.0, "", transform=ax.transAxes + ScaledTranslation(0.0, pad, fig.dpi_scale_trans), ha=ha, va="bottom", multialignment=ha, fontsize=size)
-        tick_size = FontProperties(size=plt.rcParams["ytick.labelsize"]).get_size_in_points()  # it qualifies the tick labels
-        if cbar.orientation == "horizontal":
-            bottom = ax.text(1.0, 0.5, "", transform=ax.transAxes + ScaledTranslation(pad, 0.0, fig.dpi_scale_trans), ha="left", va="center", fontsize=tick_size)
-        else:
-            bottom = ax.text(0.0, 0.0, "", transform=ax.transAxes + ScaledTranslation(0.0, -pad, fig.dpi_scale_trans), ha="left", va="top", fontsize=tick_size)
-        return ColorbarText(cbar, top, bottom)
-
-    def update_bottom(self, plan: TickPlan):
-        """The multiplier and offset `plan` factored out of the tick labels."""
-        self.bottom.set_text(plan.offset_text)
+        return ColorbarText(cbar, top)
 
 
 @dataclass(frozen=True)
@@ -207,12 +192,12 @@ class Panel:
         """Own `cbar`, which keys `info` (and maybe others like it)."""
         texts = ColorbarText.create(cbar)
         scale = info.dim_scales[info.color_dim]
-        # A linear bar's multiplier is pinned from its color limits, so it goes in the bottom text whatever ticks the
+        # A linear bar's multiplier is pinned from its color limits, so it goes in the offset text whatever ticks the
         # plan picks. Log and symlog scales label their ticks with the exponent already. 0 isn't pinned: a bar
         # needing no multiplier keeps ScalarFormatter's offset (pinning 0 would force ×10⁰ on every label).
         exponent = plt_util.multiplier_exponent(*cbar.mappable.get_clim()) if isinstance(scale, LinearScale) else 0
         side = "bottom" if cbar.orientation == "horizontal" else "right"
-        labels = AxisTickLabels.for_axis(cbar.long_axis, scale=scale, side=side, pinned_exponent=exponent or None, show_offset_text=False, colorbar=cbar)
+        labels = AxisTickLabels.for_axis(cbar.long_axis, scale=scale, side=side, pinned_exponent=exponent or None, colorbar=cbar)
         self.colorbars.append(PanelColorbar(cbar, assignment, texts, labels))
         return texts
 
@@ -233,13 +218,6 @@ class Panel:
     def update_corner_label_colors(self):
         for corner_label in self.corner_labels:
             corner_label.update_color()
-
-    def update_cbar_bottom_texts(self):
-        """Put each colorbar's multiplier and offset (e.g. `+1e3`) below the bar. They're only known once its ticks are
-        planned, so the layout engine calls this after each of its replans."""
-        for colorbar in self.colorbars:
-            if colorbar.tick_labels.plan is not None:
-                colorbar.texts.update_bottom(colorbar.tick_labels.plan)
 
     def wire_data_setter(self, data_setter: DataSetter):
         self.data_setters.append(data_setter)

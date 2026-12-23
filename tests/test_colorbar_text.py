@@ -63,14 +63,10 @@ def test_cbar_offset_moves_below_bar():
 
 
 def _offset_text(lower: float, upper: float) -> str:
-    from lib.plotting.panel import ColorbarText
     from lib.plotting.tick_plan import AxisSpec, plan_ticks
     from lib.scale import LinearScale
 
-    plan = plan_ticks(AxisSpec(LinearScale(), lower, upper, 200.0, False, lambda t: (6.0 * len(t), 10.0)))
-    texts = ColorbarText(None, Text(), Text())
-    texts.update_bottom(plan)
-    return texts.bottom.get_text()
+    return plan_ticks(AxisSpec(LinearScale(), lower, upper, 200.0, False, lambda t: (6.0 * len(t), 10.0))).offset_text
 
 
 def test_cbar_offset_keeps_its_fraction():

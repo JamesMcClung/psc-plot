@@ -100,10 +100,9 @@ def test_linear_colorbar_pinned_multiplier():
     labels = colorbar.tick_labels
     assert labels.pinned_exponent == -7 and labels.plan.exponent == -7
     assert len(_majors(labels)) >= 2
-    # The labels are the factored values, e.g. "2" for 2×10⁻⁷, and the multiplier is in the bar's bottom text.
+    # The labels are the factored values, e.g. "2" for 2×10⁻⁷, and the multiplier is in the bar's offset text.
     assert all(abs(float(text.get_text().replace("\N{MINUS SIGN}", "-"))) < 10 for text in labels.texts)
-    assert colorbar.texts.bottom.get_text() == "$\\times 10^{-7}$"
-    assert not labels.offset_text.get_text()
+    assert labels.offset_text.get_text() == "$\\times 10^{-7}$"
     assert not _drawn_matplotlib_labels(colorbar.cbar.long_axis)
 
 

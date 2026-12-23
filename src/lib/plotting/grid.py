@@ -167,8 +167,6 @@ class Grid:
         renderer = self.fig.canvas.get_renderer()
         for junction in self.junctions:
             junction.update_line(renderer)
-        for panel in self.panels.values():
-            panel.update_cbar_bottom_texts()
 
     def _wire_suptitle(self, panel: Panel):
         for subject_labeler in panel.get_subject_labelers(toplevel_only=True):

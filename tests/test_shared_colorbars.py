@@ -129,8 +129,9 @@ def test_horizontal_bar_above_panel():
         assert texts.top.get_window_extent(renderer).y0 >= cbar.ax.get_window_extent(renderer).y1
         label, bar = texts.top.get_window_extent(renderer), cbar.ax.get_window_extent(renderer)
         assert (label.x0 + label.x1) / 2 == pytest.approx((bar.x0 + bar.x1) / 2, abs=1)  # centered over the bar
-        if texts.bottom.get_text():
-            assert texts.bottom.get_window_extent(renderer).x0 >= cbar.ax.get_window_extent(renderer).x1
+        [colorbar] = [colorbar for colorbar in plot.grid.panels[loc].colorbars if colorbar.cbar is cbar]
+        if (offset_text := colorbar.tick_labels.offset_text).get_text():
+            assert offset_text.get_window_extent(renderer).x0 >= cbar.ax.get_window_extent(renderer).x1
     # The titles sit above the bars.
     for cbar, assignment in bars:
         [loc] = assignment.anchors
