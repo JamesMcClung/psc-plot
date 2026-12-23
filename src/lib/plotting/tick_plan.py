@@ -14,7 +14,8 @@ from lib.scale import LogScale, Scale, SymLogScale
 TICK_LABEL_MIN_GAP = 2.0
 """Points between neighboring labels on a row."""
 MIN_LABEL_COVERAGE = 1 / 8
-"""The fraction of the axis length the major labels should cover; the planner takes the fewest majors that do."""
+"""The fraction of the axis length the major labels' widths should cover; the planner takes the fewest majors that do.
+Widths even on a vertical axis, where labels stack by their heights, so an axis gets the same spacing either way."""
 _BISECT_STEPS = 50
 _MAX_DOUBLINGS = 20
 """Labels that don't fit at 2²⁰ times their own total size never will (they share a position)."""
@@ -130,7 +131,8 @@ def _score(spec: AxisSpec, candidate: Candidate) -> _Scored:
     fractions = [axis_position(unit, v) for v in candidate.majors]
     extents = [_extent(spec, t) for t in candidate.texts]
     fits = _fits(_major_boxes(spec, fractions, extents, spec.length))
-    return _Scored(candidate, fractions, extents, fits, sum(extents) / spec.length if spec.length > 0 else float("inf"))
+    widths = sum(spec.measure(t)[0] for t in candidate.texts)
+    return _Scored(candidate, fractions, extents, fits, widths / spec.length if spec.length > 0 else float("inf"))
 
 
 def _choose(scored: Sequence[_Scored]) -> _Scored:

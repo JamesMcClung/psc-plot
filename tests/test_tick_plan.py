@@ -32,6 +32,12 @@ def test_fewest_majors_meeting_coverage():
     assert np.allclose(plan.majors, (0, 0.5, 1))
 
 
+def test_coverage_counts_widths_on_vertical_axes_too():
+    horizontal = plan_ticks(spec())
+    vertical = plan_ticks(spec(horizontal=False))
+    assert vertical.majors == horizontal.majors
+
+
 @pytest.mark.parametrize("length", [40, 80, 300])
 @pytest.mark.parametrize("scale,lower,upper", [(LinearScale(), 0, 1), (LogScale(), 1, 100), (SymLogScale(10.0), 0, 1000)])
 def test_labels_never_overlap(length, scale, lower, upper):
