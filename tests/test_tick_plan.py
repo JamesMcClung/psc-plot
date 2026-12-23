@@ -186,3 +186,9 @@ def test_boundaries_measured_by_their_own_measure():
     tall = lambda t: (6.0 * len(t), 100.0)
     plain, styled = plan_ticks(spec(upper=0.97, horizontal=False)), plan_ticks(spec(upper=0.97, horizontal=False, measure_boundary=tall))
     assert plain.boundaries and not styled.boundaries  # too tall to fit beside the majors
+
+
+def test_end_majors_are_the_majors_at_the_ends():
+    assert plan_ticks(spec()).end_majors == (0.0, 1.0)
+    plan = plan_ticks(spec(upper=0.97))
+    assert plan.end_majors == (0.0,) and plan.boundaries == (0.97,)

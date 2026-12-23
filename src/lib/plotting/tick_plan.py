@@ -59,6 +59,8 @@ class TickPlan:
     offset_text: str
     needed_length: float
     """The least length at which the chosen majors' labels fit; at most `length` whenever they fit."""
+    end_majors: tuple[float, ...] = ()
+    """The majors marking an axis end themselves, in place of a boundary."""
 
 
 def axis_position(spec: AxisSpec, value: float) -> float:
@@ -168,6 +170,7 @@ def plan_ticks(spec: AxisSpec) -> TickPlan:
     rows: dict[int, list[tuple[float, float]]] = {0: list(boxes), 1: []}
 
     boundaries: list[float] = []
+    end_majors: list[float] = []
     places = [label_place(t) for t in candidate.texts]
     known = [p for p in places if p is not None]
     fallback = min(known) if known else 0  # a bare "0" has no place of its own
@@ -176,9 +179,10 @@ def plan_ticks(spec: AxisSpec) -> TickPlan:
     major_positions = [f * spec.length for f in chosen.fractions]
     for value in (spec.lower, spec.upper):
         position = axis_position(spec, value)
-        if any(abs(position - p) <= TICK_LABEL_MIN_GAP for p in major_positions):
-            continue  # a major already marks this end; its boundary would be a duplicate
         nearest = min(range(len(major_positions)), key=lambda i: abs(major_positions[i] - position))
+        if abs(position - major_positions[nearest]) <= TICK_LABEL_MIN_GAP:
+            end_majors.append(candidate.majors[nearest])
+            continue  # a major already marks this end; its boundary would be a duplicate
         if candidate.log_form is not None and _on_log_side(spec.scale, value):
             figures = significant_figures(candidate.texts[nearest])
             text, _ = log_boundary_text(value, (most_figures if figures is None else figures) + 1, log_form=candidate.log_form)
@@ -197,4 +201,4 @@ def plan_ticks(spec: AxisSpec) -> TickPlan:
     taken = set(candidate.majors) | set(boundaries)
     minors = tuple(v for v in candidate.minor_rule(lambda v: axis_position(spec, v)) if v not in taken)
     needed = _needed_length(spec, chosen.fractions, chosen.extents)
-    return TickPlan(candidate.majors, minors, tuple(boundaries), tuple(labels), candidate.offset, candidate.exponent, candidate.offset_text, needed)
+    return TickPlan(candidate.majors, minors, tuple(boundaries), tuple(labels), candidate.offset, candidate.exponent, candidate.offset_text, needed, tuple(end_majors))
