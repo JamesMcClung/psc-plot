@@ -7,7 +7,6 @@ from conftest import make_initialized_plot, tick_label_texts
 from matplotlib.axis import Axis, XAxis
 from matplotlib.text import Text
 
-
 PLOTS = [
     "pfd hx_fc -i t=-1 -v y",
     "pfd hx_fc -i t=-1 -v y z",
