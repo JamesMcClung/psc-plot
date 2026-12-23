@@ -51,6 +51,8 @@ class Hodogram(WorldAdaptor):
             subject=None,
             partition_dim="t" if has_t else None,
             partition_ranges=[(i, i + 1) for i in range(n_steps)] if has_t else None,
+            # with several dims, the points don't form a curve
+            connected=sum(active.sizes[dim] > 1 for dim in dims if dim != "t") <= 1,
         )
         # stored beside the field rather than over it, so that one command can make several hodograms
         return world.with_active(data=LazyList(df, metadata), prepath=f"{world.active_prepath}-hodogram")
