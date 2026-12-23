@@ -58,7 +58,7 @@ def test_resolve_keeps_explicit_and_other_scales():
     assert LinearScale().resolve((0.0, 1.0)) == LinearScale()
 
 
-@pytest.mark.parametrize("method", ["to_axis_scale", "to_color_norm", "minor_locator"])
+@pytest.mark.parametrize("method", ["to_axis_scale", "to_color_norm"])
 def test_unresolved_symlog_refuses_matplotlib(method):
     with pytest.raises(ValueError, match="resolve"):
         getattr(SymLogScale(None), method)()

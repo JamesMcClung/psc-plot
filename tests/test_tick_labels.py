@@ -2,13 +2,10 @@
 
 import itertools
 
-import matplotlib.pyplot as plt
 import pytest
-from conftest import make_plot
-from matplotlib.axis import XAxis
-from matplotlib.figure import Figure
-
-from lib.plotting.tick_labels import thin_crowded_ticks, tuck_tick_labels, visible_tick_labels
+from conftest import make_initialized_plot, tick_label_texts
+from matplotlib.axis import Axis, XAxis
+from matplotlib.text import Text
 
 PLOTS = [
     "pfd hx_fc -i t=-1 -v y",
@@ -20,90 +17,53 @@ PLOTS = [
 ]
 
 
-def _cartesian_axes(fig: Figure):
-    return [ax for ax in fig.axes if ax.name != "polar"]
+def _drawn_plot(args: str):
+    plot = make_initialized_plot(args.split())
+    plot.fig.draw_without_rendering()
+    return plot
+
+
+def _axes_with_labels(plot) -> list[tuple[Axis, list[Text]]]:
+    """Every cartesian plot axis and colorbar long axis, with the tick labels the planner drew on it."""
+    plot_axes = [(axis, tick_label_texts(plot, axis)) for panel in plot.grid.panels.values() for axis in panel.tick_labels]
+    cbar_axes = [(colorbar.tick_labels.axis, colorbar.tick_labels.texts) for panel in plot.grid.panels.values() for colorbar in panel.colorbars]
+    return plot_axes + cbar_axes
+
+
+def _plot_axes_top_down(plot):
+    return sorted([panel.axes[0] for panel in plot.grid.panels.values()], key=lambda ax: -ax.get_position().y1)
 
 
 @pytest.mark.parametrize("args", PLOTS)
 def test_no_tick_label_overhangs(args: str):
-    fig = make_plot(args.split())
-    fig.draw_without_rendering()
-    renderer = fig.canvas.get_renderer()
-    for ax in _cartesian_axes(fig):
-        box = ax.get_window_extent(renderer)
-        for label in visible_tick_labels(ax.xaxis):
+    plot = _drawn_plot(args)
+    renderer = plot.fig.canvas.get_renderer()
+    for axis, labels in _axes_with_labels(plot):
+        box = axis.axes.get_window_extent(renderer)
+        for label in labels:
             extent = label.get_window_extent(renderer)
-            assert box.x0 - 1 <= extent.x0 and extent.x1 <= box.x1 + 1, (args, label.get_text())
-        for label in visible_tick_labels(ax.yaxis):
-            extent = label.get_window_extent(renderer)
-            assert box.y0 - 1 <= extent.y0 and extent.y1 <= box.y1 + 1, (args, label.get_text())
+            if isinstance(axis, XAxis):
+                assert box.x0 - 1 <= extent.x0 and extent.x1 <= box.x1 + 1, (args, label.get_text())
+            else:
+                assert box.y0 - 1 <= extent.y0 and extent.y1 <= box.y1 + 1, (args, label.get_text())
 
 
-def _assert_no_overlaps(fig: Figure, args: str):
-    fig.draw_without_rendering()
-    renderer = fig.canvas.get_renderer()
-    for ax in _cartesian_axes(fig):
-        for axis in (ax.xaxis, ax.yaxis):
-            extents = [label.get_window_extent(renderer) for label in visible_tick_labels(axis)]
-            for a, b in itertools.combinations(extents, 2):
-                assert not a.overlaps(b), (args, a, b)
+def _assert_no_overlaps(plot, args: str):
+    renderer = plot.fig.canvas.get_renderer()
+    for _, labels in _axes_with_labels(plot):
+        extents = [label.get_window_extent(renderer) for label in labels]
+        for a, b in itertools.combinations(extents, 2):
+            assert not a.overlaps(b), (args, a, b)
 
 
 @pytest.mark.parametrize("args", PLOTS)
 def test_no_tick_labels_overlap(args: str):
-    _assert_no_overlaps(make_plot(args.split()), args)
-
-
-def test_crowded_axis_thinned():
-    args = "pfd hx_fc -i t=-1 -v y --figsize 1.6,auto"
-    _assert_no_overlaps(make_plot(args.split()), args)
-
-
-def test_stack_junction_labels_dont_overlap():
-    """The lower panel's top y label and the upper panel's bottom one, at the edge they share."""
-    fig = make_plot(PLOTS[2].split())
-    fig.draw_without_rendering()
-    renderer = fig.canvas.get_renderer()
-    plot_axes = sorted([ax for ax in fig.axes if not hasattr(ax, "_colorbar")], key=lambda ax: -ax.get_position().y1)
-    for upper, lower in zip(plot_axes[:-1], plot_axes[1:]):
-        for a in visible_tick_labels(upper.yaxis):
-            for b in visible_tick_labels(lower.yaxis):
-                assert not a.get_window_extent(renderer).overlaps(b.get_window_extent(renderer))
-
-
-def test_thinning_terminates():
-    """A log axis spanning less than a decade can't thin further; thinning still returns."""
-    fig, ax = plt.subplots(figsize=(0.5, 0.5))
-    ax.set_yscale("log")
-    ax.set_ylim(2, 5)
-    fig.draw_without_rendering()
-    thin_crowded_ticks(ax.yaxis, fig.canvas.get_renderer())
-    tuck_tick_labels(ax.yaxis, fig.canvas.get_renderer())
-
-
-def test_tuck_leaves_interior_labels_alone():
-    fig, ax = plt.subplots()
-    ax.set_xlim(0, 1)
-    fig.draw_without_rendering()
-    tuck_tick_labels(ax.xaxis, fig.canvas.get_renderer())
-    middle = [label for label in ax.xaxis.get_ticklabels() if label.get_text() == "0.4"]
-    assert middle and middle[0].get_ha() == "center"
-    assert isinstance(ax.xaxis, XAxis)
+    _assert_no_overlaps(_drawn_plot(args), args)
 
 
 def test_stacked_upper_panels_keep_x_labels_hidden():
-    fig = make_plot(PLOTS[2].split())
-    fig.draw_without_rendering()
-    plot_axes = sorted([ax for ax in fig.axes if not hasattr(ax, "_colorbar")], key=lambda ax: -ax.get_position().y1)
+    plot = _drawn_plot(PLOTS[2])
+    plot_axes = _plot_axes_top_down(plot)
     for upper in plot_axes[:-1]:
-        assert not visible_tick_labels(upper.xaxis)
-    assert visible_tick_labels(plot_axes[-1].xaxis)
-
-
-def test_stacked_images_drop_a_crowding_junction_label():
-    """Stacked images span z from 0 to 0.5 exactly, so the upper's 0.0 and the lower's 0.5 meet at the edge: one goes."""
-    fig = make_plot(PLOTS[2].split())
-    fig.draw_without_rendering()
-    upper, middle, _ = sorted([ax for ax in fig.axes if not hasattr(ax, "_colorbar")], key=lambda ax: -ax.get_position().y1)
-    assert "0.0" in [label.get_text() for label in visible_tick_labels(upper.yaxis)]
-    assert "0.5" not in [label.get_text() for label in visible_tick_labels(middle.yaxis)]
+        assert not tick_label_texts(plot, upper.xaxis)
+    assert tick_label_texts(plot, plot_axes[-1].xaxis)

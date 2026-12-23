@@ -3,14 +3,12 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 
 from matplotlib.backend_bases import RendererBase
-from matplotlib.colorbar import Colorbar
 from matplotlib.text import Text
 from matplotlib.transforms import Bbox
 
 from lib.plotting.grid import Grid
 from lib.plotting.layout.geometry import Margins
-from lib.plotting.panel import Panel
-from lib.plotting.tick_labels import two_label_length
+from lib.plotting.panel import Panel, PanelColorbar
 
 
 @dataclass(frozen=True)
@@ -19,7 +17,7 @@ class ColorbarDecorations:
 
     margins: Margins
     min_length: float = 0.0
-    """Inches of bar its tick labels need: room for two of them."""
+    """Inches of bar its tick labels need: the length at which its plan's majors fit."""
     horizontal: bool = False
 
 
@@ -49,10 +47,11 @@ def _tight_bbox(artist, renderer: RendererBase) -> Bbox | None:
     return bbox if bbox is not None and bbox.width > 0 and bbox.height > 0 else None
 
 
-def measure_colorbar(cbar: Colorbar, renderer: RendererBase, dpi: float) -> ColorbarDecorations:
+def measure_colorbar(colorbar: PanelColorbar, renderer: RendererBase, dpi: float) -> ColorbarDecorations:
+    cbar = colorbar.cbar
     box = cbar.ax.get_window_extent(renderer)
     tight = _tight_bbox(cbar.ax, renderer) or box
-    return ColorbarDecorations(_overhang(tight, box, dpi), two_label_length(cbar.long_axis, renderer) / dpi, cbar.orientation == "horizontal")
+    return ColorbarDecorations(_overhang(tight, box, dpi), colorbar.tick_labels.needed_length_inches(), cbar.orientation == "horizontal")
 
 
 def measure_panel(panel: Panel, renderer: RendererBase, dpi: float) -> PanelDecorations:
@@ -62,18 +61,17 @@ def measure_panel(panel: Panel, renderer: RendererBase, dpi: float) -> PanelDeco
     tights = [tight for ax in panel.axes if (tight := _tight_bbox(ax, renderer))]
     tight = Bbox.union([box, *tights])
 
-    cartesian = [ax for ax in panel.axes if ax.name != "polar"]
-    min_width = max((two_label_length(ax.xaxis, renderer) for ax in cartesian), default=0.0) / dpi
-    min_height = max((two_label_length(ax.yaxis, renderer) for ax in cartesian), default=0.0) / dpi
+    min_width = max((labels.needed_length_inches() for axis, labels in panel.tick_labels.items() if axis is axis.axes.xaxis), default=0.0)
+    min_height = max((labels.needed_length_inches() for axis, labels in panel.tick_labels.items() if axis is axis.axes.yaxis), default=0.0)
 
-    return PanelDecorations(_overhang(tight, box, dpi), [measure_colorbar(colorbar.cbar, renderer, dpi) for colorbar in panel.colorbars], (min_width, min_height))
+    return PanelDecorations(_overhang(tight, box, dpi), [measure_colorbar(colorbar, renderer, dpi) for colorbar in panel.colorbars], (min_width, min_height))
 
 
 def _layout_texts(grid: Grid) -> list[Text]:
     """The texts that take layout room and change between frames: titles, the suptitle and colorbar labels. (Legends
     sit inside their axes.)"""
     texts = [panel.axes[0].title for panel in grid.panels.values()] + [grid.suptitle]
-    return texts + [colorbar.texts.top for panel in grid.panels.values() for colorbar in panel.colorbars]
+    return texts + [colorbar.label for panel in grid.panels.values() for colorbar in panel.colorbars]
 
 
 def _set_frame(grid: Grid, frame: int):

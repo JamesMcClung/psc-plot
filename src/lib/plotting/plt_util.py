@@ -2,10 +2,7 @@ import math
 
 import matplotlib.pyplot as plt
 import numpy as np
-from matplotlib.backend_bases import RendererBase
-from matplotlib.colorbar import Colorbar
 from matplotlib.colorizer import _ScalarMappable
-from matplotlib.ticker import ScalarFormatter
 
 
 def symmetrize_bounds(lower: float, upper: float) -> tuple[float, float]:
@@ -45,7 +42,7 @@ def update_shared_cbar(mappables: list[_ScalarMappable], boundss: list[tuple[flo
         update_cbar(mappable, data_min_override=lower, data_max_override=upper)
 
 
-def _get_multiplier_exponent(lower: float, upper: float) -> int:
+def multiplier_exponent(lower: float, upper: float) -> int:
     """The power of ten that matplotlib would factor out of tick labels spanning `lower` to `upper`. 0 means none."""
     largest = max(abs(lower), abs(upper))
     if largest == 0:
@@ -54,22 +51,6 @@ def _get_multiplier_exponent(lower: float, upper: float) -> int:
     exponent = math.floor(math.log10(largest))
     lower_limit, upper_limit = plt.rcParams["axes.formatter.limits"]
     return 0 if lower_limit < exponent < upper_limit else exponent
-
-
-def move_cbar_multiplier_to_label(cbar: Colorbar) -> int:
-    """Factor a fixed power of ten out of the colorbar's tick labels and return it (0 if none), so the caller can
-    put it in the label instead of matplotlib floating it above the bar, past the axes' top edge."""
-    exponent = _get_multiplier_exponent(*cbar.mappable.get_clim())
-    if exponent == 0:
-        return 0
-
-    # Equal power limits pin the exponent.
-    formatter = ScalarFormatter(useOffset=False)
-    formatter.set_powerlimits((exponent, exponent))
-    cbar.formatter = formatter
-    cbar.long_axis.get_offset_text().set_visible(False)
-
-    return exponent
 
 
 # From linear sRGB to the cone responses OKLab is built on, and from their cube roots to OKLab itself.

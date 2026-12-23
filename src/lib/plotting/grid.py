@@ -1,9 +1,9 @@
 from matplotlib.axes import Axes
-from matplotlib.backend_bases import RendererBase
 from matplotlib.figure import Figure
 
-from lib.plotting import plt_util, tick_labels
+from lib.plotting import plt_util
 from lib.plotting.corner_labels import CornerLabel
+from lib.plotting.junction import Junction, JunctionSide
 from lib.plotting.labeler import SubjectLabeler, UnitLabeler
 from lib.plotting.layout.auto_size import auto_plot_sizes, is_aspect_locked
 from lib.plotting.layout.colorbars import ColorbarAssignment, GridModel, assign_colorbars
@@ -38,6 +38,8 @@ class Grid:
         """Rows `r` whose panels sit flush against those of row `r + 1`, sharing their x axes."""
         self.flush_col_boundaries: set[int] = set()
         """Columns `c` whose panels sit flush against those of column `c + 1`, sharing their y axes."""
+        self.junctions: list[Junction] = []
+        """One per junction side where flush panels both have tick labels."""
         self.corner_label_groups: list[list[tuple[Panel, CornerLabel]]] = []
         """The corner labels of the images each colorbar keys, which go in the same corner."""
 
@@ -125,29 +127,28 @@ class Grid:
     def _add_colorbar(self, assignment: ColorbarAssignment, keyed: list):
         _, first_artist, first_info = keyed[0]
         cbar = self.fig.colorbar(first_artist, cax=self.fig.add_axes((0.0, 0.0, 1.0, 1.0)), orientation=assignment.orientation)  # the layout engine places it
-        if minor_locator := first_info.dim_scales[first_info.color_dim].minor_locator():
-            cbar.minorlocator = minor_locator
         plt_util.update_shared_cbar([artist for _, artist, _ in keyed], [info.dim_bounds[info.color_dim] for _, _, info in keyed])
 
         owner = self.panels[assignment.anchors[0]]
-        texts = owner.add_colorbar(cbar, assignment, first_info)
+        label = owner.add_colorbar(cbar, assignment, first_info)
         one_line = assignment.orientation == "horizontal"
         infos = [info for _, _, info in keyed]
         if all(info.subject_dim == info.color_dim for info in infos):
-            unit_labeler = UnitLabeler(texts.top.set_text, "color", infos, require_display_match=False, line_break_before_unit=not one_line)
+            unit_labeler = UnitLabeler(label.set_text, "color", infos, require_display_match=False, line_break_before_unit=not one_line)
             self.corner_label_groups.append([(panel, panel.wire_colorbar_labeler(info, unit_labeler, fallback_parent=self.suptitle_labeler)) for panel, _, info in keyed])
         else:  # e.g. particles colored by a quantity: no subject to name
-            owner.cbar_labelers.append(UnitLabeler(texts.top.set_text, "color", infos, line_break_before_unit=not one_line))
+            owner.cbar_labelers.append(UnitLabeler(label.set_text, "color", infos, line_break_before_unit=not one_line))
 
-    def separate_junction_labels(self, renderer: RendererBase):
-        """Where panels sit flush, hide the label of the panel below (or right) nearest the edge if it crowds its
-        neighbor's."""
+    def add_junctions(self):
+        """A `Junction` at each junction side. Call once the panels have their tick labels."""
         for panel in self.panels.values():
             if below := panel.shared_x_below:
-                for above_ax, below_ax in zip(panel.axes, below.axes):  # main axes, and twins if both have one
-                    tick_labels.separate_junction_labels(above_ax.yaxis, below_ax.yaxis, renderer)
+                for i, (above_ax, below_ax) in enumerate(zip(panel.axes, below.axes)):  # main axes, and twins if both have one
+                    corner, direction = ((0.0, 0.0), (-1.0, 0.0)) if i == 0 else ((1.0, 0.0), (1.0, 0.0))
+                    self.junctions.append(Junction.add(above_ax, corner, direction, (JunctionSide(panel.tick_labels[above_ax.yaxis], 0), JunctionSide(below.tick_labels[below_ax.yaxis], 1))))
             if right := panel.shared_y_right:
-                tick_labels.separate_junction_labels(panel.axes[0].xaxis, right.axes[0].xaxis, renderer)
+                ax = panel.axes[0]
+                self.junctions.append(Junction.add(ax, (1.0, 0.0), (0.0, -1.0), (JunctionSide(panel.tick_labels[ax.xaxis], 1), JunctionSide(right.tick_labels[right.axes[0].xaxis], 0))))
 
     def update_ticks(self):
         for panel in self.panels.values():
@@ -155,15 +156,17 @@ class Grid:
 
     def adjust_to_draw(self):
         """Steps that measure where things were drawn. The layout engine runs them after each of its passes."""
-        for panel in self.panels.values():
-            panel.thin_crowded_ticks(self.fig.canvas.get_renderer())
-        self.fig.draw_without_rendering()
         renderer = self.fig.canvas.get_renderer()
         for panel in self.panels.values():
-            panel.tuck_tick_labels(renderer)
-        self.separate_junction_labels(renderer)
-        for panel in self.panels.values():
-            panel.update_cbar_bottom_texts()
+            panel.replan_ticks(renderer)
+        for panel in self.panels.values():  # after every replan, since shared axes install their sources' plans
+            panel.install_ticks()
+        for junction in self.junctions:
+            junction.merge_outer_ticks()
+        self.fig.draw_without_rendering()
+        renderer = self.fig.canvas.get_renderer()
+        for junction in self.junctions:
+            junction.update_line(renderer)
 
     def _wire_suptitle(self, panel: Panel):
         for subject_labeler in panel.get_subject_labelers(toplevel_only=True):

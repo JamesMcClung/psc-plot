@@ -1,12 +1,11 @@
 """Panels side by side share a y axis where they can, sitting flush."""
 
-import pytest
-from conftest import make_plot
+from conftest import make_initialized_plot, make_plot, tick_label_texts
 from matplotlib.axes import Axes
 from matplotlib.figure import Figure
 
 from lib.plotting.layout.geometry import sizes_close
-from lib.plotting.tick_labels import visible_tick_labels
+from lib.plotting.tick_plan import TICK_LABEL_MIN_GAP
 
 DPI = 100.0
 
@@ -27,41 +26,48 @@ def _flush(left: Axes, right: Axes) -> bool:
     return sizes_close(_x_in(left)[1], _x_in(right)[0], DPI)
 
 
-def _assert_shared(left: Axes, right: Axes):
-    left.get_figure(root=True).draw_without_rendering()
+def _main_axes_of(plot) -> list[Axes]:
+    plot.fig.draw_without_rendering()
+    return _main_axes(plot.fig)
+
+
+def _assert_shared(plot, left: Axes, right: Axes):
+    plot.fig.draw_without_rendering()
     assert _flush(left, right)
     assert right.get_shared_y_axes().joined(left, right)
-    assert not visible_tick_labels(right.yaxis)
+    assert not tick_label_texts(plot, right.yaxis)
+    assert tick_label_texts(plot, left.yaxis)
+    assert list(right.yaxis.get_majorticklocs()) == list(left.yaxis.get_majorticklocs())
     assert not right.yaxis.label.get_text()
     assert left.yaxis.label.get_text()
 
 
 def test_two_lines_share_y():
-    fig = make_plot("pfd hx_fc -v y loc=1,1 -w hx_fc -v y loc=2,1".split())
-    left, right = _main_axes(fig)
-    _assert_shared(left, right)
+    plot = make_initialized_plot("pfd hx_fc -v y loc=1,1 -w hx_fc -v y loc=2,1".split())
+    left, right = _main_axes_of(plot)
+    _assert_shared(plot, left, right)
 
 
 def test_three_lines_share_y():
-    fig = make_plot("pfd hx_fc -v y loc=1,1 -w hx_fc -v y loc=2,1 -w hx_fc -v y loc=3,1".split())
-    left, middle, right = _main_axes(fig)
-    _assert_shared(left, middle)
+    plot = make_initialized_plot("pfd hx_fc -v y loc=1,1 -w hx_fc -v y loc=2,1 -w hx_fc -v y loc=3,1".split())
+    left, middle, right = _main_axes_of(plot)
+    _assert_shared(plot, left, middle)
     assert right.get_shared_y_axes().joined(left, right)
-    assert not visible_tick_labels(right.yaxis)
+    assert not tick_label_texts(plot, right.yaxis)
     assert not right.yaxis.label.get_text()
 
 
 def test_units_in_different_order_share():
-    fig = make_plot(["pfd", "hx_fc", "--unit", "m c", "-v", "y", "loc=1,1", "-w", "hx_fc", "--unit", "c m", "-v", "y", "loc=2,1"])
-    left, right = _main_axes(fig)
-    _assert_shared(left, right)
+    plot = make_initialized_plot(["pfd", "hx_fc", "--unit", "m c", "-v", "y", "loc=1,1", "-w", "hx_fc", "--unit", "c m", "-v", "y", "loc=2,1"])
+    left, right = _main_axes_of(plot)
+    _assert_shared(plot, left, right)
     assert left.yaxis.label.get_text().endswith("[$m\\,c$]")
 
 
 def test_unknown_and_dimensionless_share_a_label():
-    fig = make_plot(["pfd", "hx_fc", "--unit", "", "-v", "y", "loc=1,1", "-w", "hx_fc", "--unit", "1", "-v", "y", "loc=2,1"])
-    left, right = _main_axes(fig)
-    _assert_shared(left, right)
+    plot = make_initialized_plot(["pfd", "hx_fc", "--unit", "", "-v", "y", "loc=1,1", "-w", "hx_fc", "--unit", "1", "-v", "y", "loc=2,1"])
+    left, right = _main_axes_of(plot)
+    _assert_shared(plot, left, right)
     assert "[" not in left.yaxis.label.get_text()
 
 
@@ -90,12 +96,11 @@ def test_boundary_flush_in_all_rows_or_none():
 
 
 def test_x_labels_dont_collide_at_the_junction():
-    fig = make_plot("pfd hx_fc -v y loc=1,1 -w hx_fc -v y loc=2,1".split())
-    fig.draw_without_rendering()
-    renderer = fig.canvas.get_renderer()
-    left, right = _main_axes(fig)
-    for a in visible_tick_labels(left.xaxis):
-        for b in visible_tick_labels(right.xaxis):
+    plot = make_initialized_plot("pfd hx_fc -v y loc=1,1 -w hx_fc -v y loc=2,1".split())
+    left, right = _main_axes_of(plot)
+    renderer = plot.fig.canvas.get_renderer()
+    for a in tick_label_texts(plot, left.xaxis):
+        for b in tick_label_texts(plot, right.xaxis):
             assert not a.get_window_extent(renderer).overlaps(b.get_window_extent(renderer)), (a.get_text(), b.get_text())
 
 
@@ -121,9 +126,14 @@ def test_shared_x_covers_both_panels_data():
             assert left <= line.get_xdata().min() and line.get_xdata().max() <= right
 
 
-def test_junction_label_kept_when_not_crowded():
-    """The left panel's last x label (0.8) is far from the shared edge, so the right panel keeps its 0.0."""
-    fig = make_plot("pfd hx_fc -v y loc=1,1 -w hx_fc -v y loc=2,1".split())
-    fig.draw_without_rendering()
-    left, right = _main_axes(fig)
-    assert "0.0" in [label.get_text() for label in visible_tick_labels(right.xaxis)]
+def test_junction_labels_both_kept():
+    """At the shared edge, the right panel keeps its 0.0 and the left its last label: flush junctions hide nothing,
+    and each label stops half the minimum gap short of the edge, so they never touch."""
+    plot = make_initialized_plot("pfd hx_fc -v y loc=1,1 -w hx_fc -v y loc=2,1".split())
+    left, right = _main_axes_of(plot)
+    renderer = plot.fig.canvas.get_renderer()
+    right_labels = tick_label_texts(plot, right.xaxis)
+    assert "0.0" in [label.get_text() for label in right_labels]
+    left_end = max(label.get_window_extent(renderer).x1 for label in tick_label_texts(plot, left.xaxis))
+    right_start = min(label.get_window_extent(renderer).x0 for label in right_labels)
+    assert right_start - left_end >= TICK_LABEL_MIN_GAP * plot.fig.dpi / 72 - 0.5

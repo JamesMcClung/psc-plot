@@ -7,6 +7,7 @@ runs again after the figure is built, so plot areas never move between frames.
 """
 
 import warnings
+from collections.abc import Callable
 from dataclasses import dataclass
 
 import numpy as np
@@ -88,6 +89,16 @@ def _min_span_for_colorbar(decorations: ColorbarDecorations) -> float:
     return max(need / (1 - 2 * f), (need + top) / (1 - f), (need + bottom) / (1 - f), need + top + bottom)
 
 
+def _per_col[T](values: dict[AxesIdx, T], key: Callable[[T], float]) -> dict[int, float]:
+    """The largest `key` of `values` in each column, in column order."""
+    return {col: max(key(v) for (c, _), v in values.items() if c == col) for col in sorted({c for c, _ in values})}
+
+
+def _per_row[T](values: dict[AxesIdx, T], key: Callable[[T], float]) -> dict[int, float]:
+    """The largest `key` of `values` in each row, in row order."""
+    return {row: max(key(v) for (_, r), v in values.items() if r == row) for row in sorted({r for _, r in values})}
+
+
 def _min_plot_sizes(decorations: dict[AxesIdx, PanelDecorations]) -> dict[AxesIdx, tuple[float, float]]:
     """Each panel's least plot-area size: `MIN_PLOT_SIDE`, and room for two tick labels on each axis and colorbar.
     Taken per column (widths) and per row (heights), so panels sharing an edge keep sharing it."""
@@ -99,8 +110,7 @@ def _min_plot_sizes(decorations: dict[AxesIdx, PanelDecorations]) -> dict[AxesId
         )
         for loc, deco in decorations.items()
     }
-    col_width = {col: max(w for (c, _), (w, _) in own.items() if c == col) for col, _ in own}
-    row_height = {row: max(h for (_, r), (_, h) in own.items() if r == row) for _, row in own}
+    col_width, row_height = _per_col(own, lambda s: s[0]), _per_row(own, lambda s: s[1])
     return {(col, row): (col_width[col], row_height[row]) for col, row in own}
 
 
@@ -114,7 +124,7 @@ def _panel_margins(decorations: PanelDecorations, axes_right: float) -> Margins:
     return Margins(left=axes.left, right=_panel_right_margin(decorations, axes_right), bottom=axes.bottom, top=top)
 
 
-def _plot_sizes(grid: Grid, options: LayoutOptions, cols: list[int], rows: list[int], col_margins: float, row_margins: float, min_sizes: dict[AxesIdx, tuple[float, float]]) -> tuple[dict[AxesIdx, tuple[float, float]], float]:
+def _plot_sizes(grid: Grid, options: LayoutOptions, col_margins: float, row_margins: float, min_sizes: dict[AxesIdx, tuple[float, float]]) -> tuple[dict[AxesIdx, tuple[float, float]], float]:
     """Each panel's plot-area size: the auto size, scaled to fit any fixed side of the figure, and grown to at least
     `min_sizes`. Also returns how many inches short of its minimum a fixed side left a plot area, the most for any
     (0 if none): growing past an auto side is just auto sizing."""
@@ -126,12 +136,12 @@ def _plot_sizes(grid: Grid, options: LayoutOptions, cols: list[int], rows: list[
 
     # A fixed side is split among the columns (rows) in proportion to their auto sizes: a uniform scale.
     if fixed_width is not None:
-        auto_widths = sum(max(auto[loc][0] for loc in auto if loc[0] == col) for col in cols)
+        auto_widths = sum(_per_col(auto, lambda s: s[0]).values())
         sx = max(fixed_width - col_margins, 0.0) / auto_widths  # no room at all leaves plot areas to the snap below
         sizes = {loc: (w * sx, h * sx if locked[loc] else h) for loc, (w, h) in sizes.items()}
 
     if fixed_height is not None:
-        auto_heights = sum(max(sizes[loc][1] for loc in sizes if loc[1] == row) for row in rows)
+        auto_heights = sum(_per_row(sizes, lambda s: s[1]).values())
         sy = max(fixed_height - row_margins, 0.0) / max(auto_heights, 1e-9)
         scaled = {}
         for loc, (w, h) in sizes.items():
@@ -174,7 +184,7 @@ def compute_layout(grid: Grid, options: LayoutOptions, decorations: dict[AxesIdx
         return col in grid.flush_col_boundaries
 
     # Colorbars down a column line up, past the widest axes decorations in it.
-    col_axes_right = {col: max(deco.axes_margins.right for loc, deco in decorations.items() if loc[0] == col) for col in cols}
+    col_axes_right = _per_col(decorations, lambda deco: deco.axes_margins.right)
 
     margins = {}
     for loc, deco in decorations.items():
@@ -192,20 +202,17 @@ def compute_layout(grid: Grid, options: LayoutOptions, decorations: dict[AxesIdx
             m = Margins(0.0, m.right, m.bottom, m.top)
         margins[loc] = m
 
-    col_left = {col: max(m.left for loc, m in margins.items() if loc[0] == col) for col in cols}
-    col_right = {col: max(m.right for loc, m in margins.items() if loc[0] == col) for col in cols}
-    row_top = {row: max(m.top for loc, m in margins.items() if loc[1] == row) for row in rows}
-    row_bottom = {row: max(m.bottom for loc, m in margins.items() if loc[1] == row) for row in rows}
+    col_left, col_right = _per_col(margins, lambda m: m.left), _per_col(margins, lambda m: m.right)
+    row_top, row_bottom = _per_row(margins, lambda m: m.top), _per_row(margins, lambda m: m.bottom)
     col_gaps = sum(0.0 if col_flush_right(col) else PANEL_GAP for col in cols[:-1])
     col_fixed = 2 * FIGURE_PAD + sum(col_left.values()) + sum(col_right.values()) + col_gaps
     row_gaps = sum(0.0 if row_flush_below(row) else PANEL_GAP for row in rows[:-1])
     suptitle_room = suptitle_height + FIGURE_PAD if suptitle_height else 0.0
     row_fixed = 2 * FIGURE_PAD + suptitle_room + sum(row_top.values()) + sum(row_bottom.values()) + row_gaps
 
-    sizes, shortfall = _plot_sizes(grid, options, cols, rows, col_fixed, row_fixed, _min_plot_sizes(decorations))
+    sizes, shortfall = _plot_sizes(grid, options, col_fixed, row_fixed, _min_plot_sizes(decorations))
 
-    col_width = {col: max(sizes[loc][0] for loc in sizes if loc[0] == col) for col in cols}
-    row_height = {row: max(sizes[loc][1] for loc in sizes if loc[1] == row) for row in rows}
+    col_width, row_height = _per_col(sizes, lambda s: s[0]), _per_row(sizes, lambda s: s[1])
 
     content_width = col_fixed + sum(col_width.values())
     content_height = row_fixed + sum(row_height.values())

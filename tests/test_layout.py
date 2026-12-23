@@ -4,7 +4,7 @@ import warnings
 
 import numpy as np
 import pytest
-from conftest import _DATA_DIR, make_plot
+from conftest import _DATA_DIR, make_initialized_plot, make_plot, tick_label_texts
 from matplotlib.axes import Axes
 from matplotlib.figure import Figure
 from matplotlib.transforms import Bbox
@@ -134,12 +134,13 @@ def test_stacks_separated_where_x_isnt_shared():
 
 def test_twin_axis_labels_fit():
     """u_x has a unit and B_x hasn't, so B_x gets its own y axis on the right."""
-    fig = make_plot("pfd_moments px_e -i y=0 -v t -w pfd::hx_fc -i y=0 -v t".split())
+    plot = make_initialized_plot("pfd_moments px_e -i y=0 -v t -w pfd::hx_fc -i y=0 -v t".split())
+    fig = plot.fig
     assert len(fig.axes) == 2
     fig.draw_without_rendering()
     for ax in fig.axes:
         assert ax.yaxis.label.get_text()
-        assert [label for label in ax.yaxis.get_ticklabels() if label.get_visible() and label.get_text()]
+        assert [label for label in tick_label_texts(plot, ax.yaxis) if label.get_text()]
     _assert_inside_figure(fig)
 
 
@@ -233,14 +234,17 @@ def test_polar_has_no_legend():
 @pytest.mark.parametrize("args", ["pfd hx_fc -i t=-1 -v y --figsize 1.6,auto", "pfd hx_fc -i t=-1 -v y z --figsize auto,1"])
 def test_plots_grow_to_fit_two_tick_labels(args: str):
     """Every axis and colorbar keeps at least two tick labels, enlarging a too-small --figsize (with a warning)."""
-    from lib.plotting.tick_labels import visible_tick_labels
-
     with pytest.warns(UserWarning, match="--figsize"):
-        fig = make_plot(args.split())
+        plot = make_initialized_plot(args.split())
+    fig = plot.fig
     fig.draw_without_rendering()
-    axes = [axis for ax in _plot_axes(fig) for axis in (ax.xaxis, ax.yaxis)] + [cax.yaxis for cax in _cbar_axes(fig)]
-    for axis in axes:
-        assert len(visible_tick_labels(axis)) >= 2, (axis, [label.get_text() for label in visible_tick_labels(axis)])
+    for ax in _plot_axes(fig):
+        for axis in (ax.xaxis, ax.yaxis):
+            texts = [label.get_text() for label in tick_label_texts(plot, axis)]
+            assert len(texts) >= 2, (axis, texts)
+    for colorbar in (colorbar for panel in plot.grid.panels.values() for colorbar in panel.colorbars):
+        texts = [label.get_text() for label in tick_label_texts(plot, colorbar.cbar.long_axis)]
+        assert len(texts) >= 2, (colorbar.cbar, texts)
     _assert_inside_figure(fig)
 
 

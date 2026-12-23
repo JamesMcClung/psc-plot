@@ -3,7 +3,6 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 import numpy as np
-from matplotlib import pyplot as plt
 from matplotlib.artist import Artist
 from matplotlib.axes import Axes
 from matplotlib.axis import Axis
@@ -11,13 +10,11 @@ from matplotlib.backend_bases import RendererBase
 from matplotlib.cm import ScalarMappable
 from matplotlib.colorbar import Colorbar
 from matplotlib.colors import to_rgba
-from matplotlib.font_manager import FontProperties
 from matplotlib.projections import PolarAxes
 from matplotlib.text import Text
 from matplotlib.transforms import Bbox, ScaledTranslation
 
-from lib.latex import float_to_latex_str
-from lib.plotting import plt_util, tick_labels
+from lib.plotting import plt_util
 from lib.plotting.axis_id import AxId, AxIdPolar, AxIdXY
 from lib.plotting.bounds_setter import BoundsSetter
 from lib.plotting.corner_labels import CornerLabel
@@ -26,6 +23,7 @@ from lib.plotting.labeler import ColorbarLabeler, Labeler, SubjectLabeler, UnitL
 from lib.plotting.layout.colorbars import ColorbarAssignment, ColorKey
 from lib.plotting.plot_info import PlotInfo, PlotInfo2D, PlotInfoColor, PolarMeshInfo
 from lib.plotting.style import LEGEND_TEXT_SCALE, scaled_font_size
+from lib.plotting.tick_label_artists import COLORBAR_TEXT_PAD, AxisTickLabels
 from lib.plotting.ticks import ColorsBeneath, InwardTicks
 from lib.scale import LinearScale, Scale
 
@@ -33,7 +31,6 @@ type AxAndIdXY = tuple[Axes, AxIdXY]
 type AxAndId = tuple[Axes, AxIdXY] | tuple[PolarAxes, AxIdPolar]
 
 
-COLORBAR_TEXT_PAD = 4.0
 """Points between a colorbar's end and its text."""
 
 
@@ -47,41 +44,14 @@ def color_key(info: PlotInfoColor) -> ColorKey:
     return key
 
 
-@dataclass
-class ColorbarText:
-    """A colorbar's horizontal texts: its label above the bar, and its multiplier/offset below it. They hang off the
-    bar's left edge, in fixed units, so the bar can move and resize under them."""
-
-    cbar: Colorbar
-    top: Text
-    bottom: Text
-    multiplier_exponent: int = 0
-
-    @staticmethod
-    def create(cbar: Colorbar) -> ColorbarText:
-        """On a vertical bar, the label goes above it, from its left edge, and the multiplier below; on a horizontal
-        one, the label centered above and the multiplier at its right end."""
-        ax = cbar.ax
-        fig = ax.get_figure(root=True)
-        size = scaled_font_size("axes.labelsize")
-        pad = COLORBAR_TEXT_PAD / 72
-        x, ha = (0.5, "center") if cbar.orientation == "horizontal" else (0.0, "left")
-        top = ax.text(x, 1.0, "", transform=ax.transAxes + ScaledTranslation(0.0, pad, fig.dpi_scale_trans), ha=ha, va="bottom", multialignment=ha, fontsize=size)
-        tick_size = FontProperties(size=plt.rcParams["ytick.labelsize"]).get_size_in_points()  # it qualifies the tick labels
-        if cbar.orientation == "horizontal":
-            bottom = ax.text(1.0, 0.5, "", transform=ax.transAxes + ScaledTranslation(pad, 0.0, fig.dpi_scale_trans), ha="left", va="center", fontsize=tick_size)
-        else:
-            bottom = ax.text(0.0, 0.0, "", transform=ax.transAxes + ScaledTranslation(0.0, -pad, fig.dpi_scale_trans), ha="left", va="top", fontsize=tick_size)
-        return ColorbarText(cbar, top, bottom)
-
-    def update_bottom(self):
-        # matplotlib's offset text folds in the multiplier too, so build the offset from the formatter instead.
-        self.cbar.long_axis.get_offset_text().set_visible(False)
-        offset = getattr(self.cbar.long_axis.get_major_formatter(), "offset", 0.0)
-
-        multiplier = f"$\\times 10^{{{self.multiplier_exponent}}}$" if self.multiplier_exponent else ""
-        shift = f"${'+' if offset > 0 else ''}{float_to_latex_str(offset, '.4g')}$" if offset else ""
-        self.bottom.set_text(" ".join(part for part in [multiplier, shift] if part))
+def _add_colorbar_label(cbar: Colorbar) -> Text:
+    """A colorbar's label, horizontal: above a vertical bar from its left edge, centered above a horizontal one. It
+    hangs off the bar in fixed units, so the bar can move and resize under it."""
+    ax = cbar.ax
+    fig = ax.get_figure(root=True)
+    pad = COLORBAR_TEXT_PAD / 72
+    x, ha = (0.5, "center") if cbar.orientation == "horizontal" else (0.0, "left")
+    return ax.text(x, 1.0, "", transform=ax.transAxes + ScaledTranslation(0.0, pad, fig.dpi_scale_trans), ha=ha, va="bottom", multialignment=ha, fontsize=scaled_font_size("axes.labelsize"))
 
 
 @dataclass(frozen=True)
@@ -90,7 +60,10 @@ class PanelColorbar:
 
     cbar: Colorbar
     assignment: ColorbarAssignment
-    texts: ColorbarText
+    label: Text
+    """Above the bar; its multiplier/offset is `tick_labels`' offset text."""
+    tick_labels: AxisTickLabels
+    """Its long axis' tick labels, planned with the panel's: one plan per bar, however many panels it keys."""
 
 
 def _get_colorbar_colors_beneath(cbar: Colorbar) -> ColorsBeneath:
@@ -124,6 +97,8 @@ class Panel:
     shared_y_right: Panel | None = field(init=False, default=None)
     shared_y_left: Panel | None = field(init=False, default=None)
     inward_ticks: list[InwardTicks] = field(init=False, default_factory=list)
+    tick_labels: dict[Axis, AxisTickLabels] = field(init=False, default_factory=dict)
+    """Every cartesian plot axis' tick labels (not polar axes', nor colorbars')."""
 
     def update_data(self):
         for data_setter in self.data_setters:
@@ -204,15 +179,18 @@ class Panel:
         """Whether its images (or colored scatter) show more than one color quantity, each needing a bar of its own."""
         return len({color_key(info) for _, info in self.color_artists}) > 1
 
-    def add_colorbar(self, cbar: Colorbar, assignment: ColorbarAssignment, info: PlotInfoColor) -> ColorbarText:
-        """Own `cbar`, which keys `info` (and maybe others like it)."""
-        texts = ColorbarText.create(cbar)
-        self.colorbars.append(PanelColorbar(cbar, assignment, texts))
-
-        # Log and symlog scales label their ticks with the exponent already.
-        is_linear = isinstance(info.dim_scales[info.color_dim], LinearScale)
-        texts.multiplier_exponent = plt_util.move_cbar_multiplier_to_label(cbar) if is_linear else 0
-        return texts
+    def add_colorbar(self, cbar: Colorbar, assignment: ColorbarAssignment, info: PlotInfoColor) -> Text:
+        """Own `cbar`, which keys `info` (and maybe others like it). Returns its label."""
+        label = _add_colorbar_label(cbar)
+        scale = info.dim_scales[info.color_dim]
+        # A linear bar's multiplier is pinned from its color limits, so it goes in the offset text whatever ticks the
+        # plan picks. Log and symlog scales label their ticks with the exponent already. 0 isn't pinned: a bar
+        # needing no multiplier keeps ScalarFormatter's offset (pinning 0 would force ×10⁰ on every label).
+        exponent = plt_util.multiplier_exponent(*cbar.mappable.get_clim()) if isinstance(scale, LinearScale) else 0
+        side = "bottom" if cbar.orientation == "horizontal" else "right"
+        labels = AxisTickLabels.for_axis(cbar.long_axis, scale=scale, side=side, pinned_exponent=exponent or None, colorbar=cbar)
+        self.colorbars.append(PanelColorbar(cbar, assignment, label, labels))
+        return label
 
     def wire_colorbar_labeler(self, info: PlotInfoColor, unit_labeler: UnitLabeler, *, fallback_parent: SubjectLabeler | None) -> CornerLabel:
         """Label `info`'s colorbar (which another panel may own, with `unit_labeler` over every image it keys) from
@@ -231,12 +209,6 @@ class Panel:
     def update_corner_label_colors(self):
         for corner_label in self.corner_labels:
             corner_label.update_color()
-
-    def update_cbar_bottom_texts(self):
-        """Move each colorbar's offset (e.g. `+1e3`) below the bar, beside its multiplier. The offset is only known
-        once the ticks are drawn, so the layout engine calls this after each of its draws."""
-        for colorbar in self.colorbars:
-            colorbar.texts.update_bottom()
 
     def wire_data_setter(self, data_setter: DataSetter):
         self.data_setters.append(data_setter)
@@ -295,21 +267,53 @@ class Panel:
 
         self.scales_per_axis[(ax, axis_id)] = new_scale
         set_scale(new_scale.to_axis_scale())
-        if axis_id != "r" and (minor_locator := new_scale.minor_locator()):
-            (ax.xaxis if axis_id == "x" else ax.yaxis).set_minor_locator(minor_locator)
 
-    def _tick_label_axes(self) -> list[Axis]:
-        """Every axis with tick labels to keep tidy: the plot area's (not polar) and the colorbars'."""
-        axes = [axis for ax in self.axes if ax.name != "polar" for axis in (ax.xaxis, ax.yaxis)]
-        return axes + [colorbar.cbar.long_axis for colorbar in self.colorbars]
+    def _x_stack_bottom(self) -> Panel:
+        bottom = self
+        while bottom.shared_x_below:
+            bottom = bottom.shared_x_below
+        return bottom
 
-    def thin_crowded_ticks(self, renderer: RendererBase):
-        for axis in self._tick_label_axes():
-            tick_labels.thin_crowded_ticks(axis, renderer)
+    def _y_row_leftmost(self) -> Panel:
+        leftmost = self
+        while leftmost.shared_y_left:
+            leftmost = leftmost.shared_y_left
+        return leftmost
 
-    def tuck_tick_labels(self, renderer: RendererBase):
-        for axis in self._tick_label_axes():
-            tick_labels.tuck_tick_labels(axis, renderer)
+    def add_tick_labels(self):
+        """Tick labels for each cartesian axis. Call `follow_shared_tick_plans` once every panel has its own."""
+        main = self.axes[0]
+        if main.name == "polar":
+            return
+        bottom = self._x_stack_bottom()  # a stack's x scale moves down to its bottom panel
+        self.tick_labels[main.xaxis] = AxisTickLabels.for_axis(main.xaxis, scale=bottom.scales_per_axis[(bottom.axes[0], "x")], side="bottom")
+        for i, ax in enumerate(self.axes):
+            self.tick_labels[ax.yaxis] = AxisTickLabels.for_axis(ax.yaxis, scale=self.scales_per_axis[(ax, "y")], side="left" if i == 0 else "right")
+
+    def follow_shared_tick_plans(self):
+        """A shared axis' labels show on one panel only, the stack's bottom or the row's leftmost; the others hide theirs
+        and install its plan. Call once the axes are shared."""
+        main = self.axes[0]
+        if main.name == "polar":
+            return
+        bottom, leftmost = self._x_stack_bottom(), self._y_row_leftmost()
+        for axis, source in ((main.xaxis, bottom.tick_labels[bottom.axes[0].xaxis]), (main.yaxis, leftmost.tick_labels[leftmost.axes[0].yaxis])):
+            labels = self.tick_labels[axis]
+            if source is not labels:
+                labels.plan_source = source
+                labels.show_labels = labels.show_offset_text = False
+
+    def _all_tick_labels(self) -> list[AxisTickLabels]:
+        return [*self.tick_labels.values(), *(colorbar.tick_labels for colorbar in self.colorbars)]
+
+    def replan_ticks(self, renderer: RendererBase):
+        """Plan every axis' and colorbar's ticks for their current size. Then `install_ticks`, once every panel has replanned."""
+        for labels in self._all_tick_labels():
+            labels.replan(renderer)
+
+    def install_ticks(self):
+        for labels in self._all_tick_labels():
+            labels.install()
 
     def add_inward_ticks(self):
         """Inward ticks on every side of the plot area (polar axes keep their own) and on both long sides of each
@@ -364,9 +368,7 @@ class Panel:
         """Share this panel's y axis with the panel to its right, which `can_share_y_axis` must allow."""
         my_ax, right_ax = self.axes[0], right.axes[0]
         # In a row of several shared panels, the leftmost one's labeler speaks for all of them.
-        leftmost = self
-        while leftmost.shared_y_left:
-            leftmost = leftmost.shared_y_left
+        leftmost = self._y_row_leftmost()
         my_labeler = leftmost.y_labelers_per_axes[leftmost.axes[0]]
         right_labeler = right.y_labelers_per_axes[right_ax]
 
@@ -376,8 +378,6 @@ class Panel:
         # One axis, so one bounds setter, over both panels' data: two would each set it, the last one winning.
         # It moves rightward, like `share_x_axis`'s moves down, so the next share along the row finds it.
         right.bounds_setters_per_axis[(right_ax, "y")].infos.extend(self.bounds_setters_per_axis.pop((my_ax, "y")).infos)
-        right_ax.yaxis.set_tick_params(which="both", labelleft=False)
-        right_ax.yaxis.offsetText.set_visible(False)
         for info in right_labeler.unit_labeler.sources:
             my_labeler.add_source(info)
         # The right labeler stays in its tree, still absorbing its legend entries' subjects, but says nothing.
@@ -412,10 +412,6 @@ class Panel:
         self.shared_x_below = below
         # One axis, so one bounds setter, over both panels' data: two would each set it, the last one winning.
         below.bounds_setters_per_axis[(below_ax, "x")].infos.extend(self.bounds_setters_per_axis.pop((my_ax, "x")).infos)
-        # Only strip the edge facing `below`. `label_outer` would go by the grid instead, and strip the bottom of
-        # every axes above the last row, even one whose neighbour below it didn't share.
-        my_ax.xaxis.set_tick_params(which="both", labelbottom=False, bottom=False)
-        my_ax.xaxis.offsetText.set_visible(False)
         below_labeler.sources.extend(my_labeler.sources)
 
         for panel in [self, below]:

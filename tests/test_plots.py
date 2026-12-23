@@ -192,8 +192,8 @@ def test_spectrum_3d():
 
 @pytest.mark.mpl_image_compare(**MPL_KWARGS)
 def test_animated_scatter_electron_positions():
-    """A real-space scatter plot of electron positions, with cell edges shown via `--grid`. Grid line positions aren't coordinate-informed, so the spacing is manually specified."""
-    return make_plot("prt --species e -v y z --grid y=0.0625 z=0.0625".split(), data_dir="test-3d")
+    """A real-space scatter plot of electron positions, with the planned major and minor ticks shown as gridlines via `--grid`."""
+    return make_plot("prt --species e -v y z --grid y,z=major,minor".split(), data_dir="test-3d")
 
 
 @pytest.mark.mpl_image_compare(**MPL_KWARGS)
@@ -211,7 +211,7 @@ def test_animated_2d_binned_phase():
 @pytest.mark.mpl_image_compare(**MPL_KWARGS)
 def test_static_scatter():
     """Static scatter plot of electron positions at the last time step."""
-    return make_plot("prt --species e -i t=-1 -v y z time= --grid y=0.0625 z=0.0625".split(), data_dir="test-3d")
+    return make_plot("prt --species e -i t=-1 -v y z time= --grid y,z=major,minor".split(), data_dir="test-3d")
 
 
 @pytest.mark.mpl_image_compare(**MPL_KWARGS)
@@ -247,7 +247,7 @@ def test_animated_2d_binned_phase_bp():
 @pytest.mark.mpl_image_compare(filename="test_static_scatter.png", **MPL_KWARGS)
 def test_static_scatter_bp():
     """BP twin of test_static_scatter."""
-    return make_plot("prt.e -i t=-1 -v y z time= --grid y=0.0625 z=0.0625".split(), data_dir="test-3d")
+    return make_plot("prt.e -i t=-1 -v y z time= --grid y,z=major,minor".split(), data_dir="test-3d")
 
 
 @pytest.mark.mpl_image_compare(**MPL_KWARGS)
