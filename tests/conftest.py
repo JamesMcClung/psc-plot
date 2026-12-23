@@ -42,11 +42,21 @@ def make_plot(args_list: list[str], data_dir: str = "test-2d"):
     return make_initialized_plot(args_list, data_dir).fig
 
 
-def tick_label_texts(plot, axis: Axis) -> list[Text]:
-    """The tick labels drawn on a plot axis or a colorbar's long axis, as the tick planner placed them."""
+def _axis_tick_labels(plot, axis: Axis):
     panels = plot.grid.panels.values()
     [labels] = [panel.tick_labels[axis] for panel in panels if axis in panel.tick_labels] + [colorbar.tick_labels for panel in panels for colorbar in panel.colorbars if colorbar.tick_labels.axis is axis]
-    return labels.texts
+    return labels
+
+
+def tick_label_texts(plot, axis: Axis) -> list[Text]:
+    """The tick labels drawn on a plot axis or a colorbar's long axis, as the tick planner placed them."""
+    return _axis_tick_labels(plot, axis).texts
+
+
+def major_tick_label_texts(plot, axis: Axis) -> list[Text]:
+    """`tick_label_texts` of the majors only, leaving out boundary labels, which are styled apart."""
+    labels = _axis_tick_labels(plot, axis)
+    return [text for text, label in zip(labels.texts, labels.plan.labels, strict=True) if label.kind == "major"]
 
 
 def make_save(args_list: list[str], save_dir: Path, format: SaveFormat, data_dir: str = "test-2d"):

@@ -1,6 +1,6 @@
 """Lines on a twin y axis: told apart by color, each axis labeled in its lines' color."""
 
-from conftest import make_initialized_plot, make_plot, tick_label_texts
+from conftest import major_tick_label_texts, make_initialized_plot, make_plot, tick_label_texts
 from matplotlib.colors import same_color
 
 TWIN = "pfd_moments px_e -i y=0 -v t -w pfd::hx_fc -i y=0 -v t"
@@ -19,7 +19,7 @@ def test_twin_axes_labeled_in_their_lines_color():
     for ax in plot.fig.axes:
         [line] = ax.lines
         assert same_color(ax.yaxis.label.get_color(), line.get_color())
-        labels = tick_label_texts(plot, ax.yaxis)
+        labels = major_tick_label_texts(plot, ax.yaxis)  # boundary labels are gray
         assert labels and all(same_color(label.get_color(), line.get_color()) for label in labels)
 
 

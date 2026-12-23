@@ -22,6 +22,8 @@ from lib.scale import Scale
 
 Side = Literal["left", "right", "bottom", "top"]
 
+BOUNDARY_COLOR = "0.35"
+"""Boundary labels and their outer ticks: dark gray, to set them apart from the majors'."""
 _OFFSET_TEXT_PAD = 2.0
 """Points between the axes (or the labels) and the offset text."""
 _ALIGNMENT: dict[str, tuple[str, str]] = {"bottom": ("center", "top"), "top": ("center", "bottom"), "left": ("right", "center"), "right": ("left", "center")}
@@ -45,7 +47,7 @@ class AxisTickLabels:
     boundary_ticks: list[Line2D] = field(default_factory=list)
     """One per boundary label drawn; `update_boundary_ticks` sets their length once the labels are drawn."""
     _spec: AxisSpec | None = None
-    _measured: dict[str, tuple[float, float]] = field(default_factory=dict)
+    _measured: dict[tuple[str, bool], tuple[float, float]] = field(default_factory=dict)
     _probe: Text | None = None
 
     @classmethod
@@ -82,7 +84,7 @@ class AxisTickLabels:
         color = plt.rcParams[f"{self._rc}tick.labelcolor"]
         return plt.rcParams[f"{self._rc}tick.color"] if color == "inherit" else color
 
-    def _measure(self, renderer) -> "callable":
+    def _measure(self, renderer, *, boundary: bool) -> "callable":
         fig = self.axis.axes.figure
         if self._probe is None:
             self._probe = Text(fontproperties=self._font())
@@ -90,11 +92,13 @@ class AxisTickLabels:
         points_per_pixel = 72 / fig.dpi
 
         def measure(text: str) -> tuple[float, float]:
-            if text not in self._measured:
-                self._probe.set_text(text)
+            if (text, boundary) not in self._measured:
+                styled, style = _boundary_style(text) if boundary else (text, "normal")
+                self._probe.set_text(styled)
+                self._probe.set_fontstyle(style)
                 box = self._probe.get_window_extent(renderer)
-                self._measured[text] = (box.width * points_per_pixel, box.height * points_per_pixel)
-            return self._measured[text]
+                self._measured[(text, boundary)] = (box.width * points_per_pixel, box.height * points_per_pixel)
+            return self._measured[(text, boundary)]
 
         return measure
 
@@ -109,8 +113,9 @@ class AxisTickLabels:
             upper=float(upper),
             length=(box.width if self._horizontal else box.height) * 72 / fig.dpi,
             horizontal=self._horizontal,
-            measure=self._measure(renderer),
+            measure=self._measure(renderer, boundary=False),
             pinned_exponent=self.pinned_exponent,
+            measure_boundary=self._measure(renderer, boundary=True),
         )
         self.plan = plan_ticks(self._spec)
 
@@ -160,7 +165,9 @@ class AxisTickLabels:
                 out = away * (pad + label.row * row_height) / 72
                 shift = ScaledTranslation(along, out, fig.dpi_scale_trans) if self._horizontal else ScaledTranslation(out, along, fig.dpi_scale_trans)
                 position = (label.value, edge) if self._horizontal else (edge, label.value)
-                text = Text(*position, label.text, ha=ha, va=va, color=self._color(), fontproperties=self._font(), clip_on=False, transform=base + shift)
+                boundary = label.kind == "boundary"
+                content, style = _boundary_style(label.text) if boundary else (label.text, "normal")
+                text = Text(*position, content, ha=ha, va=va, color=BOUNDARY_COLOR if boundary else self._color(), fontproperties=self._font(), fontstyle=style, clip_on=False, transform=base + shift)
                 ax.add_artist(text)
                 self.texts.append(text)
                 if label.kind == "boundary":
@@ -219,3 +226,8 @@ class AxisTickLabels:
 
     def needed_length_inches(self) -> float:
         return self.plan.needed_length / 72 if self.plan else 0.0
+
+
+def _boundary_style(text: str) -> tuple[str, str]:
+    """(text, fontstyle) a boundary label is drawn in: italic. Math text ignores the fontstyle, so it's italicized inside."""
+    return text.replace(r"$\mathdefault{", r"$\mathit{", 1), "italic"

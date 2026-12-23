@@ -7,6 +7,7 @@ from matplotlib.colors import same_color
 
 from lib.config import PscPlotConfig
 from lib.parsing.parse import parse_args
+from lib.plotting.tick_label_artists import BOUNDARY_COLOR, _boundary_style
 from lib.plotting.tick_plan import TICK_LABEL_MIN_GAP
 from lib.run.compile import compile_plot_pipeline
 
@@ -46,7 +47,8 @@ def test_twin_axis_labels_colored_like_lines():
     [line] = right.lines
     labels = panel.tick_labels[right.yaxis]
     assert labels.side == "right"
-    assert labels.texts and all(same_color(text.get_color(), line.get_color()) for text in labels.texts)
+    majors = [text for text, label in zip(labels.texts, labels.plan.labels, strict=True) if label.kind == "major"]  # boundary labels are gray
+    assert majors and all(same_color(text.get_color(), line.get_color()) for text in majors)
 
 
 def _snapshot(plot):
@@ -207,3 +209,18 @@ def test_one_boundary_tick_per_drawn_boundary_label():
     for panel in plot.grid.panels.values():
         for labels in panel.tick_labels.values():
             assert len(labels.boundary_ticks) == (len(labels.plan.boundaries) if labels.show_labels else 0)
+
+
+def test_boundary_labels_italic_and_gray():
+    plot = _plot("pfd hx_fc -i t=0 -v y")
+    labels = plot.grid.panels[(1, 1)].tick_labels[plot.grid.panels[(1, 1)].axes[0].yaxis]
+    kinds = {label.kind for label in labels.plan.labels}
+    assert kinds == {"major", "boundary"}
+    for text, label in zip(labels.texts, labels.plan.labels, strict=True):
+        boundary = label.kind == "boundary"
+        assert (text.get_fontstyle() == "italic") == boundary
+        assert same_color(text.get_color(), BOUNDARY_COLOR) == boundary
+
+
+def test_power_form_boundary_labels_italicized_inside_math():
+    assert _boundary_style(r"$\mathdefault{4.7\times10^{4}}$") == (r"$\mathit{4.7\times10^{4}}$", "italic")
