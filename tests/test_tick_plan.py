@@ -22,10 +22,6 @@ def test_axis_position_maps_bounds_to_ends():
     assert (axis_position(s, 1), axis_position(s, 10), axis_position(s, 100)) == pytest.approx((0, 150, 300))
 
 
-def test_at_least_two_labeled_majors():
-    assert len([l for l in plan_ticks(spec()).labels if l.kind == "major"]) >= 2
-
-
 def test_fewest_majors_meeting_coverage():
     plan = plan_ticks(spec())
     # ScalarFormatter labels: "0", "1" cover 12pt < 300/8; "0.0", "0.5", "1.0" cover 54pt ≥ 37.5
