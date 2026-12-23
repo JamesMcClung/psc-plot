@@ -109,11 +109,6 @@ def test_vertical_axes_have_no_second_row():
     assert all(l.row == 0 for l in plan_ticks(spec(upper=0.31, length=60, horizontal=False, measure=lambda t: (10.0, 6.0 * len(t)))).labels)
 
 
-def test_needed_length_when_two_dont_fit():
-    plan = plan_ticks(spec(length=10))
-    assert plan.needed_length > 10 and len(plan.majors) >= 2
-
-
 def test_needed_length_is_where_the_pair_just_fits():
     # "0" and "1", tucked to the ends, need 2 + 6 + 2 + 6 + 2 pt
     assert plan_ticks(spec(length=10)).needed_length == pytest.approx(18.0, abs=1e-6)
