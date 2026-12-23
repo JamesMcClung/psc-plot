@@ -1,18 +1,15 @@
 from matplotlib import pyplot as plt
 from matplotlib.axes import Axes
-from matplotlib.cm import ScalarMappable
-from matplotlib.colorbar import Colorbar
 from matplotlib.colors import to_hex
 from matplotlib.figure import Figure
 from matplotlib.projections import PolarAxes
 
-from lib.plotting import plt_util
 from lib.plotting.axis_id import AxIdXY
 from lib.plotting.data_setter import DataSetter
 from lib.plotting.grid import Grid
 from lib.plotting.layout.options import LayoutOptions
 from lib.plotting.panel import Panel
-from lib.plotting.plot_info import PlotInfo, PlotInfo2D, PlotInfoColor, PlotInfoMaybeColor, PolarMeshInfo
+from lib.plotting.plot_info import PlotInfo, PlotInfo2D, PolarMeshInfo
 
 
 def setup_data_setter(panel: Panel, ax: Axes, info: PlotInfo):
