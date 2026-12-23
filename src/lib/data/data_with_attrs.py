@@ -192,6 +192,9 @@ class ListMetadata(Metadata):
     """Per-value `(start, end)` partition index ranges along `partition_dim`.
     `len(partition_ranges) == len(coordss[partition_dim])`."""
 
+    connected: bool = False
+    """Whether consecutive rows are neighboring points of a curve, to be drawn as a line rather than as separate points."""
+
 
 class List[Data: pd.DataFrame | dd.DataFrame = pd.DataFrame | dd.DataFrame, Subdata: pd.Series | dd.Series = pd.Series | dd.Series](DataWithAttrs[Data, Subdata, ListMetadata]):
     def with_active(self, *, data=None, key=None, info=None) -> Self:
