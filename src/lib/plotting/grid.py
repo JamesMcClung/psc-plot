@@ -1,5 +1,4 @@
 from matplotlib.axes import Axes
-from matplotlib.backend_bases import RendererBase
 from matplotlib.figure import Figure
 
 from lib.plotting import plt_util
