@@ -121,11 +121,12 @@ def test_minor_ticks_get_inward_markers():
 
 
 def test_linear_axis_minors_split_each_major_interval():
-    """Linear minors come 1, 3 or 9 to a major interval, so every interval between majors has a midpoint."""
+    """Linear minors split every interval between majors into equal parts."""
     plot = _plot("pfd hx_fc -i t=-1 -v y")
     panel = plot.grid.panels[(1, 1)]
     plan = panel.tick_labels[panel.axes[0].yaxis].plan
     minors = _minor_locs_within(panel.axes[0].yaxis)
     assert minors
     for a, b in zip(plan.majors, plan.majors[1:]):
-        assert np.isclose(minors, (a + b) / 2).any(), (a, b)
+        within = sorted(m for m in minors if a < m < b)
+        assert within and np.allclose(np.diff([a, *within, b]), (b - a) / (len(within) + 1)), (a, b)
