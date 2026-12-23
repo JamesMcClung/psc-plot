@@ -123,7 +123,6 @@ class Panel:
     axes: list[Axes] = field(init=False, default_factory=list)
     """The panel's axes, main first, then any twin."""
     shared_x_below: Panel | None = field(init=False, default=None)
-    shared_x_above: Panel | None = field(init=False, default=None)
     shared_y_right: Panel | None = field(init=False, default=None)
     shared_y_left: Panel | None = field(init=False, default=None)
     inward_ticks: list[InwardTicks] = field(init=False, default_factory=list)
@@ -453,7 +452,6 @@ class Panel:
 
         my_ax.sharex(below_ax)
         self.shared_x_below = below
-        below.shared_x_above = self
         # One axis, so one bounds setter, over both panels' data: two would each set it, the last one winning.
         below.bounds_setters_per_axis[(below_ax, "x")].infos.extend(self.bounds_setters_per_axis.pop((my_ax, "x")).infos)
         below_labeler.sources.extend(my_labeler.sources)
