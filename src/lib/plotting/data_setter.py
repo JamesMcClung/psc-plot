@@ -6,7 +6,7 @@ from dataclasses import dataclass
 import numpy as np
 from matplotlib.artist import Artist
 from matplotlib.axes import Axes
-from matplotlib.collections import PathCollection, QuadMesh
+from matplotlib.collections import LineCollection, PathCollection, QuadMesh
 from matplotlib.image import AxesImage
 from matplotlib.lines import Line2D
 from matplotlib.transforms import Bbox
@@ -36,7 +36,7 @@ class DataSetter[A: Artist = Artist, I: PlotInfo = PlotInfo](ABC):
                 return ImageSetter(axes, info)
             return MeshImageSetter(axes, info)
         if isinstance(info, ScatterInfo):
-            return ScatterSetter(axes, info)
+            return ConnectedScatterSetter(axes, info) if info.connected else ScatterSetter(axes, info)
         if isinstance(info, PolarMeshInfo):
             return PolarMeshSetter(axes, info)
         assert False
@@ -158,6 +158,35 @@ class ScatterSetter(DataSetter[PathCollection, ScatterInfo]):
                 color=ax._get_lines.get_next_color(),
                 s=0.5,
             )
+
+
+class ConnectedScatterSetter(DataSetter[LineCollection, ScatterInfo]):
+    """A line through the points in order. It's made of one segment per pair of points, since a `Line2D` can't vary in color."""
+
+    def update(self):
+        self.artist.set_segments(self._get_segments(self.info))
+        self.artist.set_array(self._get_segment_colors(self.info))
+
+    @staticmethod
+    def _get_segments(info: ScatterInfo) -> np.ndarray:
+        return np.stack([info.xy_data[:-1], info.xy_data[1:]], axis=1)
+
+    @staticmethod
+    def _get_segment_colors(info: ScatterInfo) -> np.ndarray | None:
+        if info.color_data is None:
+            return None
+        colors = np.asarray(info.color_data)
+        return (colors[:-1] + colors[1:]) / 2
+
+    @classmethod
+    def setup_artist(cls, ax: Axes, info: ScatterInfo) -> LineCollection:
+        segments = cls._get_segments(info)
+        if info.color_dim:
+            artist = LineCollection(segments, array=cls._get_segment_colors(info), norm=info.dim_scales[info.color_dim].to_color_norm())
+        else:
+            artist = LineCollection(segments, colors=ax._get_lines.get_next_color())
+        ax.add_collection(artist, autolim=False)
+        return artist
 
 
 class PolarMeshSetter(DataSetter[QuadMesh, PolarMeshInfo]):

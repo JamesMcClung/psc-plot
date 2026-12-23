@@ -120,6 +120,8 @@ class ScatterInfo(PlotInfo2D, PlotInfoMaybeColor):
     xy_data: np.ndarray
     list_subject: str | None = None
     """What the list contains (e.g. "Ions"). Not a dim, so it has no axis of its own."""
+    connected: bool = False
+    """Whether to join consecutive points with a line, instead of drawing the points."""
 
     @property
     def subject(self) -> str | None:
