@@ -21,7 +21,7 @@ _SIG_DIGITS = 12
 @dataclass(frozen=True)
 class LinearLabels:
     texts: list[str]
-    mantissas: list[str]
+    """Their own mantissas: any offset and multiplier go in `offset_text`."""
     offset: float
     exponent: int
     offset_text: str
@@ -114,7 +114,7 @@ def linear_labels(values: Sequence[float], lower: float, upper: float, pinned_ex
         if label != 0 and v != offset:
             exponent = round(math.log10(abs((v - offset) / label)))
             break
-    return LinearLabels(texts, list(texts), offset, exponent, formatter.get_offset())
+    return LinearLabels(texts, offset, exponent, formatter.get_offset())
 
 
 def boundary_text(value: float, place: int, *, log_form: Literal["plain", "power"] | None, offset: float = 0.0, exponent: int = 0) -> str:
