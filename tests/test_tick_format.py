@@ -83,11 +83,7 @@ def test_linear_labels_plain():
     ],
 )
 def test_boundary_text(value, place, kwargs, text):
-    assert boundary_text(value, place, **kwargs)[0] == text
-
-
-def test_boundary_mantissa():
-    assert boundary_text(37000, 4, log_form="power")[1] == "3.7"
+    assert boundary_text(value, place, **kwargs) == text
 
 
 @pytest.mark.parametrize(("text", "n"), [("30", 1), ("3", 1), ("0.01", 1), ("1.0", 2), ("0.30", 2), ("−1.5", 2), ("100", 1), ("0", None), (P(r"3\times10^{4}"), 1), (P("10^{-5}"), 1), (P(r"2.5\times10^{4}"), 2)])
@@ -110,7 +106,7 @@ def test_significant_figures(text, n):
     ],
 )
 def test_log_boundary_text(value, n, log_form, text):
-    assert log_boundary_text(value, n, log_form=log_form)[0] == text
+    assert log_boundary_text(value, n, log_form=log_form) == text
 
 
 def test_linear_labels_ignore_mathtext_rcparam():

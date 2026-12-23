@@ -185,10 +185,10 @@ def plan_ticks(spec: AxisSpec) -> TickPlan:
             continue  # a major already marks this end; its boundary would be a duplicate
         if candidate.log_form is not None and _on_log_side(spec.scale, value):
             figures = significant_figures(candidate.texts[nearest])
-            text, _ = log_boundary_text(value, (most_figures if figures is None else figures) + 1, log_form=candidate.log_form)
+            text = log_boundary_text(value, (most_figures if figures is None else figures) + 1, log_form=candidate.log_form)
         else:
             place = places[nearest]
-            text, _ = boundary_text(value, fallback if place is None else place, log_form=candidate.log_form, offset=candidate.offset, exponent=candidate.exponent)
+            text = boundary_text(value, fallback if place is None else place, log_form=candidate.log_form, offset=candidate.offset, exponent=candidate.exponent)
         extent = _extent(spec, text, "boundary")
         box = (_tucked(position, extent, spec.length, insets), extent)
         for row in (0, 1) if spec.horizontal else (0,):
