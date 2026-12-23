@@ -37,6 +37,29 @@ class OuterTick:
     """Drawn from the spine outward."""
     kind: Literal["boundary", "major"]
 
+    @property
+    def length(self) -> float:
+        """Points."""
+        xs, ys = self.line.get_data()
+        return max(abs(xs[1] - xs[0]), abs(ys[1] - ys[0]))
+
+
+_CONFLICT_DASHES = 4
+"""Dashes, alternating with gaps, along an outer tick shared by a boundary and an end major."""
+
+
+def merge_outer_ticks(first: OuterTick | None, second: OuterTick | None) -> None:
+    """Two neighbors' outer ticks that touch at a junction. If one is a boundary's and the other an end major's, they're
+    drawn as one dashed tick, alternating the major's color with the boundary's and starting at the spine with the major's."""
+    if first is None or second is None or first.kind == second.kind:
+        return
+    major, boundary = (first, second) if first.kind == "major" else (second, first)
+    boundary.line.set_visible(False)
+    line = major.line
+    dash = major.length / _CONFLICT_DASHES / (line.get_linewidth() if plt.rcParams["lines.scale_dashes"] else 1.0)
+    line.set_linestyle((0, (dash, dash)))
+    line.set_gapcolor(BOUNDARY_COLOR)
+
 
 @dataclass
 class AxisTickLabels:

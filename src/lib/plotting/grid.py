@@ -15,7 +15,7 @@ from lib.plotting.layout.options import LayoutOptions
 from lib.plotting.panel import Panel, color_key
 from lib.plotting.plot_info import PlotInfo
 from lib.plotting.style import scaled_font_size
-from lib.plotting.tick_label_artists import AxisTickLabels
+from lib.plotting.tick_label_artists import AxisTickLabels, SpineEnd, merge_outer_ticks
 
 type AxesIdx = tuple[int, int]
 
@@ -44,7 +44,8 @@ class Grid:
         """Columns `c` whose panels sit flush against those of column `c + 1`, sharing their y axes."""
         self.junction_lines: list[Line2D] = []
         """The separator lines where flush panels meet, one per junction side."""
-        self._junctions: list[tuple[Line2D, tuple[float, float], AxisTickLabels, AxisTickLabels]] = []
+        self._junctions: list[tuple[Line2D, tuple[float, float], tuple[AxisTickLabels, SpineEnd], tuple[AxisTickLabels, SpineEnd]]] = []
+        """Each junction line, its direction, and the two sides' labels with their spines' ends at the junction."""
         self.corner_label_groups: list[list[tuple[Panel, CornerLabel]]] = []
         """The corner labels of the images each colorbar keys, which go in the same corner."""
 
@@ -150,11 +151,11 @@ class Grid:
             if below := panel.shared_x_below:
                 for i, (above_ax, below_ax) in enumerate(zip(panel.axes, below.axes)):  # main axes, and twins if both have one
                     corner, direction = ((0.0, 0.0), (-1.0, 0.0)) if i == 0 else ((1.0, 0.0), (1.0, 0.0))
-                    self._add_junction_line(above_ax, corner, direction, panel.tick_labels[above_ax.yaxis], below.tick_labels[below_ax.yaxis])
+                    self._add_junction_line(above_ax, corner, direction, (panel.tick_labels[above_ax.yaxis], 0), (below.tick_labels[below_ax.yaxis], 1))
             if right := panel.shared_y_right:
-                self._add_junction_line(panel.axes[0], (1.0, 0.0), (0.0, -1.0), panel.tick_labels[panel.axes[0].xaxis], right.tick_labels[right.axes[0].xaxis])
+                self._add_junction_line(panel.axes[0], (1.0, 0.0), (0.0, -1.0), (panel.tick_labels[panel.axes[0].xaxis], 1), (right.tick_labels[right.axes[0].xaxis], 0))
 
-    def _add_junction_line(self, ax: Axes, corner: tuple[float, float], direction: tuple[float, float], first: AxisTickLabels, second: AxisTickLabels):
+    def _add_junction_line(self, ax: Axes, corner: tuple[float, float], direction: tuple[float, float], first: tuple[AxisTickLabels, SpineEnd], second: tuple[AxisTickLabels, SpineEnd]):
         """`corner` is the junction's, in `ax`'s axes coordinates; the line runs from it along `direction`, in points."""
         # Pinned in points from the corner, so a resize can't move it off the spine.
         transform = Affine2D().scale(1 / 72) + self.fig.dpi_scale_trans + ScaledTranslation(*corner, ax.transAxes)
@@ -167,11 +168,13 @@ class Grid:
 
     def update_junction_lines(self, renderer: RendererBase):
         """Stretch each junction line through the labels on its side. Call after the labels are placed."""
-        for line, (dx, dy), first, second in self._junctions:
+        for line, (dx, dy), (first, first_end), (second, second_end) in self._junctions:
             extents = [first.extent_from_spine(renderer), second.extent_from_spine(renderer)]
             length = max(extents) if all(extent is not None for extent in extents) else 0.0
-            line.set_data([0.0, dx * length], [0.0, dy * length])
-            line.set_visible(length > 0.0)
+            # It picks up where the outer ticks there leave off, so it can't hide their colors.
+            start = max((tick.length for tick in (first.outer_ticks.get(first_end), second.outer_ticks.get(second_end)) if tick is not None), default=0.0)
+            line.set_data([dx * start, dx * length], [dy * start, dy * length])
+            line.set_visible(length > start)
 
     def update_ticks(self):
         for panel in self.panels.values():
@@ -182,6 +185,8 @@ class Grid:
         renderer = self.fig.canvas.get_renderer()
         for panel in self.panels.values():
             panel.replan_ticks(renderer)
+        for _, _, (first, first_end), (second, second_end) in self._junctions:
+            merge_outer_ticks(first.outer_ticks.get(first_end), second.outer_ticks.get(second_end))
         self.fig.draw_without_rendering()
         renderer = self.fig.canvas.get_renderer()
         self.update_junction_lines(renderer)
