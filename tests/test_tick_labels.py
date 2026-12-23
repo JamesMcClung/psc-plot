@@ -91,12 +91,12 @@ def test_stacked_upper_panels_keep_x_labels_hidden():
 
 
 def test_stacked_images_keep_both_junction_labels_apart():
-    """Stacked images span z from 0 to 0.5 exactly, so the upper's 0.0 and the middle's boundary label 0.50 meet at
-    the edge: both stay, each held half the minimum gap short of the edge, so they never touch."""
+    """Stacked images span z from 0 to 0.5 exactly, so the upper's 0.0 and the middle's 0.5 meet at the edge: both
+    stay, each held short of the edge, so they never touch."""
     plot = _drawn_plot(PLOTS[2])
     renderer = plot.fig.canvas.get_renderer()
     upper, middle, _ = _plot_axes_top_down(plot)
     [zero] = [label for label in tick_label_texts(plot, upper.yaxis) if label.get_text() == "0.0"]
-    [half] = [label for label in tick_label_texts(plot, middle.yaxis) if label.get_text() == "0.50"]
+    [half] = [label for label in tick_label_texts(plot, middle.yaxis) if label.get_text() == "0.5"]
     gap = zero.get_window_extent(renderer).y0 - half.get_window_extent(renderer).y1
     assert gap >= TICK_LABEL_MIN_GAP * plot.fig.dpi / 72 - 0.5
