@@ -1,6 +1,5 @@
 """Panels side by side share a y axis where they can, sitting flush."""
 
-import pytest
 from conftest import make_initialized_plot, make_plot, tick_label_texts
 from matplotlib.axes import Axes
 from matplotlib.figure import Figure
