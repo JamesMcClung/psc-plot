@@ -45,7 +45,7 @@ def test_log_labels_negative_and_zero():  # symlog
 
 def test_linear_labels_offset():
     labels = linear_labels([1200.1, 1200.2, 1200.3], 1200.0, 1200.5, None)
-    assert labels.texts == ["0.1", "0.2", "0.3"] and labels.offset == 1200.0 and labels.offset_text == "+1.2e3"
+    assert labels.texts == ["0.1", "0.2", "0.3"] and labels.offset == 1200.0 and labels.exponent == 0
 
 
 def test_linear_labels_pinned_exponent():

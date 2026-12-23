@@ -8,7 +8,7 @@ from dataclasses import dataclass, replace
 from typing import Literal
 
 from lib.plotting.tick_candidates import Candidate, candidates
-from lib.plotting.tick_format import boundary_text, label_place, log_boundary_text, significant_figures
+from lib.plotting.tick_format import boundary_text, factored_text, label_place, log_boundary_text, significant_figures
 from lib.scale import LogScale, Scale, SymLogScale
 
 TICK_LABEL_MIN_GAP = 2.0
@@ -56,11 +56,14 @@ class TickPlan:
     labels: tuple[PlannedLabel, ...]
     offset: float
     exponent: int
-    offset_text: str
     needed_length: float
     """The least length at which the chosen majors' labels fit; at most `length` whenever they fit."""
     end_majors: tuple[float, ...] = ()
     """The majors marking an axis end themselves, in place of a boundary."""
+
+    @property
+    def offset_text(self) -> str:
+        return factored_text(self.offset, self.exponent)
 
 
 def axis_position(spec: AxisSpec, value: float) -> float:
@@ -157,7 +160,7 @@ def _on_log_side(scale: Scale, value: float) -> bool:
 def plan_ticks(spec: AxisSpec) -> TickPlan:
     scored = [_score(spec, c) for c in candidates(spec.scale, spec.lower, spec.upper, spec.pinned_exponent)]
     if not scored:
-        return TickPlan((), (), (), (), 0.0, 0, "", 0.0)
+        return TickPlan((), (), (), (), 0.0, 0, 0.0)
     chosen = _choose(scored)
     candidate = chosen.candidate
     boxes = _major_boxes(chosen.fractions, chosen.extents, spec.length)
@@ -195,4 +198,4 @@ def plan_ticks(spec: AxisSpec) -> TickPlan:
     taken = set(candidate.majors) | set(boundaries)
     minors = tuple(v for v in candidate.minor_rule(lambda v: axis_position(spec, v)) if v not in taken)
     needed = _needed_length(chosen.fractions, chosen.extents)
-    return TickPlan(candidate.majors, minors, tuple(boundaries), tuple(labels), candidate.offset, candidate.exponent, candidate.offset_text, needed, tuple(end_majors))
+    return TickPlan(candidate.majors, minors, tuple(boundaries), tuple(labels), candidate.offset, candidate.exponent, needed, tuple(end_majors))

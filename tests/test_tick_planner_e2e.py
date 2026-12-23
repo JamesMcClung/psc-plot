@@ -250,3 +250,9 @@ def test_matching_outer_ticks_at_a_junction_stay_solid():
         for tick in (side.outer_tick for side in junction.sides):
             if tick is not None:
                 assert tick.line.get_linestyle() == "-" and tick.line.get_visible()
+
+
+@pytest.mark.parametrize(("args", "text"), [("--mul 1e-5", r"$\times 10^{-8}$"), ("--add 1000", "$+1000$")])
+def test_plot_axis_offset_text_written_like_a_colorbars(args, text):
+    panel = _plot(f"pfd hx_fc -i t=-1 {args} -v y").grid.panels[(1, 1)]
+    assert panel.tick_labels[panel.axes[0].yaxis].offset_text.get_text() == text

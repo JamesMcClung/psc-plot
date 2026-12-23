@@ -36,7 +36,6 @@ class Candidate:
     log_form: Literal["plain", "power"] | None
     offset: float = 0.0
     exponent: int = 0
-    offset_text: str = ""
 
 
 def _clean(value: float) -> float:
@@ -67,7 +66,7 @@ def _log_candidate(majors: Sequence[float], minor_rule: MinorRule) -> Candidate:
 
 def _linear_candidate(majors: Sequence[float], minor_rule: MinorRule, lower: float, upper: float, pinned_exponent: int | None) -> Candidate:
     labels = linear_labels(majors, lower, upper, pinned_exponent)
-    return Candidate(tuple(majors), minor_rule, tuple(labels.texts), _max_decimals(labels.texts), None, labels.offset, labels.exponent, labels.offset_text)
+    return Candidate(tuple(majors), minor_rule, tuple(labels.texts), _max_decimals(labels.texts), None, labels.offset, labels.exponent)
 
 
 def _in_view(value: float, lower: float, upper: float) -> bool:

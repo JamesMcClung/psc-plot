@@ -23,10 +23,9 @@ _SIG_DIGITS = 12
 @dataclass(frozen=True)
 class LinearLabels:
     texts: list[str]
-    """Their own mantissas: any offset and multiplier go in `offset_text`."""
+    """Their own mantissas: values are text × 10**exponent + offset."""
     offset: float
     exponent: int
-    offset_text: str
 
 
 def _minus(text: str) -> str:
@@ -116,7 +115,7 @@ def linear_labels(values: Sequence[float], lower: float, upper: float, pinned_ex
         if label != 0 and v != offset:
             exponent = round(math.log10(abs((v - offset) / label)))
             break
-    return LinearLabels(texts, offset, exponent, formatter.get_offset())
+    return LinearLabels(texts, offset, exponent)
 
 
 def factored_text(offset: float, exponent: int) -> str:

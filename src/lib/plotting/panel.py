@@ -25,7 +25,6 @@ from lib.plotting.labeler import ColorbarLabeler, Labeler, SubjectLabeler, UnitL
 from lib.plotting.layout.colorbars import ColorbarAssignment, ColorKey
 from lib.plotting.plot_info import PlotInfo, PlotInfo2D, PlotInfoColor, PolarMeshInfo
 from lib.plotting.style import LEGEND_TEXT_SCALE, scaled_font_size
-from lib.plotting.tick_format import factored_text
 from lib.plotting.tick_label_artists import AxisTickLabels
 from lib.plotting.tick_plan import TickPlan
 from lib.plotting.ticks import ColorsBeneath, InwardTicks
@@ -77,7 +76,7 @@ class ColorbarText:
 
     def update_bottom(self, plan: TickPlan):
         """The multiplier and offset `plan` factored out of the tick labels."""
-        self.bottom.set_text(factored_text(plan.offset, plan.exponent))
+        self.bottom.set_text(plan.offset_text)
 
 
 @dataclass(frozen=True)
