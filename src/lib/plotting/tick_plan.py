@@ -69,8 +69,8 @@ def axis_position(spec: AxisSpec, value: float) -> float:
 
 
 def _insets(spec: AxisSpec) -> tuple[float, float]:
-    # At a flush end the junction's separator line runs along the edge, so text stops short of it.
-    return tuple(TICK_LABEL_MIN_GAP / 2 if flush else 0.0 for flush in spec.flush)
+    # Text keeps the gap from either end, as from a neighbor: a line may run out from the edge there (a junction's separator, or a boundary's tick).
+    return (TICK_LABEL_MIN_GAP, TICK_LABEL_MIN_GAP)
 
 
 def _tucked(center: float, extent: float, length: float, insets: tuple[float, float]) -> float:

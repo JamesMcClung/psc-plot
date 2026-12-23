@@ -52,12 +52,14 @@ def test_labels_never_overlap(length, scale, lower, upper):
 def test_tucked_to_box_not_tick():
     plan = plan_ticks(spec(lower=-0.01, upper=1))  # a major at 0 sits 3pt inside the low end
     first = min((l for l in plan.labels if l.kind == "major"), key=lambda l: l.center)
-    assert first.center - 6.0 * len(first.text) / 2 == pytest.approx(0.0)
+    assert first.center - 6.0 * len(first.text) / 2 == pytest.approx(TICK_LABEL_MIN_GAP)
 
 
-def test_flush_end_insets_by_half_gap():
-    first = min((l for l in plan_ticks(spec(flush=(True, False))).labels if l.kind == "major"), key=lambda l: l.center)
-    assert first.center - 6.0 * len(first.text) / 2 == pytest.approx(TICK_LABEL_MIN_GAP / 2)
+@pytest.mark.parametrize("flush", [(False, False), (True, True)])
+def test_ends_inset_by_the_gap(flush):
+    labels = sorted(plan_ticks(spec(flush=flush)).labels, key=lambda l: l.center)
+    assert labels[0].center - _extent(labels[0].text) / 2 == pytest.approx(TICK_LABEL_MIN_GAP)
+    assert labels[-1].center + _extent(labels[-1].text) / 2 == pytest.approx(300.0 - TICK_LABEL_MIN_GAP)
 
 
 def _boundary_texts(plan):
@@ -114,8 +116,8 @@ def test_needed_length_when_two_dont_fit():
 
 
 def test_needed_length_is_where_the_pair_just_fits():
-    # "0" and "1", tucked to the ends, need 6 + 2 + 6 pt
-    assert plan_ticks(spec(length=10)).needed_length == pytest.approx(14.0, abs=1e-6)
+    # "0" and "1", tucked to the ends, need 2 + 6 + 2 + 6 + 2 pt
+    assert plan_ticks(spec(length=10)).needed_length == pytest.approx(18.0, abs=1e-6)
 
 
 def test_minors_exclude_majors_and_boundaries():
