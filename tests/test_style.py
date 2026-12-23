@@ -23,7 +23,7 @@ def test_image_text_scaled():
     assert ax.xaxis.label.get_fontsize() == LABEL
     assert ax.yaxis.label.get_fontsize() == LABEL
     [colorbar] = plot.grid.panels[(1, 1)].colorbars
-    top, bottom = colorbar.texts.top, colorbar.tick_labels.offset_text  # the label above, the multiplier below
+    top, bottom = colorbar.label, colorbar.tick_labels.offset_text  # the label above, the multiplier below
     assert top.get_fontsize() == LABEL
     assert bottom.get_fontsize() == TICK
     labels = _tick_labels(plot)

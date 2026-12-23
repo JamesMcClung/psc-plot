@@ -69,8 +69,8 @@ def test_stacked_components_share_one_bar():
     plot = _plot(STACK_COMPONENTS)
     [(_, assignment)] = _colorbars(plot)
     assert set(assignment.keyed) == {(1, 1), (1, 2), (1, 3)}
-    [texts] = [colorbar.texts for panel in plot.grid.panels.values() for colorbar in panel.colorbars]
-    assert texts.top.get_text() == "[$n_0\\,m_\\text{e}\\,c$]"
+    [label] = [colorbar.label for panel in plot.grid.panels.values() for colorbar in panel.colorbars]
+    assert label.get_text() == "[$n_0\\,m_\\text{e}\\,c$]"
     corners = _corner_texts(plot)
     assert [tuple(f"{{{axis}," in corners[loc] for axis in "xyz") for loc in [(1, 1), (1, 2), (1, 3)]] == [(True, False, False), (False, True, False), (False, False, True)]
 
@@ -104,14 +104,14 @@ def test_stack_differing_times_label_in_corners():
     plot = _plot(STACK_DIFFERENT_TIMES)
     corners = _corner_texts(plot)
     assert all("t =" in corners[loc] for loc in [(1, 1), (1, 2)]) and corners[(1, 1)] != corners[(1, 2)]
-    assert not any("t =" in colorbar.texts.top.get_text() for panel in plot.grid.panels.values() for colorbar in panel.colorbars)
+    assert not any("t =" in colorbar.label.get_text() for panel in plot.grid.panels.values() for colorbar in panel.colorbars)
 
 
 def test_lone_image_has_empty_corner():
     plot = _plot("pfd hx_fc -i t=-1 -v y z")
     assert _corner_texts(plot) == {(1, 1): ""}
     [panel] = plot.grid.panels.values()
-    assert "B_x" in panel.colorbars[0].texts.top.get_text() and "t =" in panel.axes[0].get_title()
+    assert "B_x" in panel.colorbars[0].label.get_text() and "t =" in panel.axes[0].get_title()
 
 
 def test_horizontal_bar_above_panel():
@@ -124,12 +124,11 @@ def test_horizontal_bar_above_panel():
         px0, _, px1, py1 = _box(plot.grid.panels[loc].axes[0])
         x0, y0, x1, y1 = _box(cbar.ax)
         assert y0 >= py1 and px0 - 1 / DPI <= x0 and x1 <= px1 + 1 / DPI
-        [texts] = [colorbar.texts for colorbar in plot.grid.panels[loc].colorbars if colorbar.cbar is cbar]
-        assert "\n" not in texts.top.get_text()
-        assert texts.top.get_window_extent(renderer).y0 >= cbar.ax.get_window_extent(renderer).y1
-        label, bar = texts.top.get_window_extent(renderer), cbar.ax.get_window_extent(renderer)
-        assert (label.x0 + label.x1) / 2 == pytest.approx((bar.x0 + bar.x1) / 2, abs=1)  # centered over the bar
         [colorbar] = [colorbar for colorbar in plot.grid.panels[loc].colorbars if colorbar.cbar is cbar]
+        assert "\n" not in colorbar.label.get_text()
+        label, bar = colorbar.label.get_window_extent(renderer), cbar.ax.get_window_extent(renderer)
+        assert label.y0 >= bar.y1
+        assert (label.x0 + label.x1) / 2 == pytest.approx((bar.x0 + bar.x1) / 2, abs=1)  # centered over the bar
         if (offset_text := colorbar.tick_labels.offset_text).get_text():
             assert offset_text.get_window_extent(renderer).x0 >= cbar.ax.get_window_extent(renderer).x1
     # The titles sit above the bars.
@@ -168,7 +167,7 @@ def test_panel_with_two_color_quantities_gets_a_bar_each():
     plot = _plot("pfd ey_ec -i t=-1 -v y z -w prt.i -i t=-1 -cv y z color=pz loc=1,1")
     bars = _colorbars(plot)
     assert len(bars) == 2
-    labels = {colorbar.texts.top.get_text().split("\n")[0] for panel in plot.grid.panels.values() for colorbar in panel.colorbars}
+    labels = {colorbar.label.get_text().split("\n")[0] for panel in plot.grid.panels.values() for colorbar in panel.colorbars}
     assert any("E_y" in label for label in labels) and any("u_z" in label for label in labels)
 
 
@@ -181,5 +180,5 @@ def test_panel_with_two_color_quantities_sits_apart():
 def test_image_and_scatter_colored_by_another_unitless_quantity():
     """Both unitless, but the scatter has no corner label to name its quantity, so it keeps a bar of its own."""
     plot = _plot("pfd ey_ec -i t=-1 -v y z -w prt.i -i t=-1 -cv y z color=w loc=1,1")
-    labels = {colorbar.texts.top.get_text() for panel in plot.grid.panels.values() for colorbar in panel.colorbars}
+    labels = {colorbar.label.get_text() for panel in plot.grid.panels.values() for colorbar in panel.colorbars}
     assert len(_colorbars(plot)) == 2 and any("w" in label for label in labels)

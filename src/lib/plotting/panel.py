@@ -44,24 +44,14 @@ def color_key(info: PlotInfoColor) -> ColorKey:
     return key
 
 
-@dataclass
-class ColorbarText:
-    """A colorbar's label, horizontal above the bar. It hangs off the bar in fixed units, so the bar can move and
-    resize under it. The multiplier/offset is its tick labels' offset text."""
-
-    cbar: Colorbar
-    top: Text
-
-    @staticmethod
-    def create(cbar: Colorbar) -> ColorbarText:
-        """Above a vertical bar from its left edge; centered above a horizontal one."""
-        ax = cbar.ax
-        fig = ax.get_figure(root=True)
-        size = scaled_font_size("axes.labelsize")
-        pad = COLORBAR_TEXT_PAD / 72
-        x, ha = (0.5, "center") if cbar.orientation == "horizontal" else (0.0, "left")
-        top = ax.text(x, 1.0, "", transform=ax.transAxes + ScaledTranslation(0.0, pad, fig.dpi_scale_trans), ha=ha, va="bottom", multialignment=ha, fontsize=size)
-        return ColorbarText(cbar, top)
+def _add_colorbar_label(cbar: Colorbar) -> Text:
+    """A colorbar's label, horizontal: above a vertical bar from its left edge, centered above a horizontal one. It
+    hangs off the bar in fixed units, so the bar can move and resize under it."""
+    ax = cbar.ax
+    fig = ax.get_figure(root=True)
+    pad = COLORBAR_TEXT_PAD / 72
+    x, ha = (0.5, "center") if cbar.orientation == "horizontal" else (0.0, "left")
+    return ax.text(x, 1.0, "", transform=ax.transAxes + ScaledTranslation(0.0, pad, fig.dpi_scale_trans), ha=ha, va="bottom", multialignment=ha, fontsize=scaled_font_size("axes.labelsize"))
 
 
 @dataclass(frozen=True)
@@ -70,7 +60,8 @@ class PanelColorbar:
 
     cbar: Colorbar
     assignment: ColorbarAssignment
-    texts: ColorbarText
+    label: Text
+    """Above the bar; its multiplier/offset is `tick_labels`' offset text."""
     tick_labels: AxisTickLabels
     """Its long axis' tick labels, planned with the panel's: one plan per bar, however many panels it keys."""
 
@@ -188,9 +179,9 @@ class Panel:
         """Whether its images (or colored scatter) show more than one color quantity, each needing a bar of its own."""
         return len({color_key(info) for _, info in self.color_artists}) > 1
 
-    def add_colorbar(self, cbar: Colorbar, assignment: ColorbarAssignment, info: PlotInfoColor) -> ColorbarText:
-        """Own `cbar`, which keys `info` (and maybe others like it)."""
-        texts = ColorbarText.create(cbar)
+    def add_colorbar(self, cbar: Colorbar, assignment: ColorbarAssignment, info: PlotInfoColor) -> Text:
+        """Own `cbar`, which keys `info` (and maybe others like it). Returns its label."""
+        label = _add_colorbar_label(cbar)
         scale = info.dim_scales[info.color_dim]
         # A linear bar's multiplier is pinned from its color limits, so it goes in the offset text whatever ticks the
         # plan picks. Log and symlog scales label their ticks with the exponent already. 0 isn't pinned: a bar
@@ -198,8 +189,8 @@ class Panel:
         exponent = plt_util.multiplier_exponent(*cbar.mappable.get_clim()) if isinstance(scale, LinearScale) else 0
         side = "bottom" if cbar.orientation == "horizontal" else "right"
         labels = AxisTickLabels.for_axis(cbar.long_axis, scale=scale, side=side, pinned_exponent=exponent or None, colorbar=cbar)
-        self.colorbars.append(PanelColorbar(cbar, assignment, texts, labels))
-        return texts
+        self.colorbars.append(PanelColorbar(cbar, assignment, label, labels))
+        return label
 
     def wire_colorbar_labeler(self, info: PlotInfoColor, unit_labeler: UnitLabeler, *, fallback_parent: SubjectLabeler | None) -> CornerLabel:
         """Label `info`'s colorbar (which another panel may own, with `unit_labeler` over every image it keys) from

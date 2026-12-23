@@ -71,7 +71,7 @@ def _layout_texts(grid: Grid) -> list[Text]:
     """The texts that take layout room and change between frames: titles, the suptitle and colorbar labels. (Legends
     sit inside their axes.)"""
     texts = [panel.axes[0].title for panel in grid.panels.values()] + [grid.suptitle]
-    return texts + [colorbar.texts.top for panel in grid.panels.values() for colorbar in panel.colorbars]
+    return texts + [colorbar.label for panel in grid.panels.values() for colorbar in panel.colorbars]
 
 
 def _set_frame(grid: Grid, frame: int):

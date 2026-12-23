@@ -130,14 +130,14 @@ class Grid:
         plt_util.update_shared_cbar([artist for _, artist, _ in keyed], [info.dim_bounds[info.color_dim] for _, _, info in keyed])
 
         owner = self.panels[assignment.anchors[0]]
-        texts = owner.add_colorbar(cbar, assignment, first_info)
+        label = owner.add_colorbar(cbar, assignment, first_info)
         one_line = assignment.orientation == "horizontal"
         infos = [info for _, _, info in keyed]
         if all(info.subject_dim == info.color_dim for info in infos):
-            unit_labeler = UnitLabeler(texts.top.set_text, "color", infos, require_display_match=False, line_break_before_unit=not one_line)
+            unit_labeler = UnitLabeler(label.set_text, "color", infos, require_display_match=False, line_break_before_unit=not one_line)
             self.corner_label_groups.append([(panel, panel.wire_colorbar_labeler(info, unit_labeler, fallback_parent=self.suptitle_labeler)) for panel, _, info in keyed])
         else:  # e.g. particles colored by a quantity: no subject to name
-            owner.cbar_labelers.append(UnitLabeler(texts.top.set_text, "color", infos, line_break_before_unit=not one_line))
+            owner.cbar_labelers.append(UnitLabeler(label.set_text, "color", infos, line_break_before_unit=not one_line))
 
     def add_junctions(self):
         """A `Junction` at each junction side. Call once the panels have their tick labels."""
