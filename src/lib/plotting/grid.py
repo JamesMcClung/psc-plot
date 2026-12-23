@@ -186,6 +186,8 @@ class Grid:
         renderer = self.fig.canvas.get_renderer()
         for panel in self.panels.values():
             panel.replan_ticks(renderer)
+        for panel in self.panels.values():  # after every replan, since shared axes install their sources' plans
+            panel.install_ticks()
         for _, _, (first, first_end), (second, second_end) in self._junctions:
             merge_outer_ticks(first.outer_ticks.get(first_end), second.outer_ticks.get(second_end))
         self.fig.draw_without_rendering()

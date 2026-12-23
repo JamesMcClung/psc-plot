@@ -128,6 +128,8 @@ def setup_fig(plot_infos: list[PlotInfo], options: LayoutOptions) -> tuple[Figur
     grid.arrange_colorbars(options)
     for panel in grid.panels.values():
         panel.add_tick_labels()
+    for panel in grid.panels.values():
+        panel.follow_shared_tick_plans()
         if len(panel.axes) > 1:  # twinned
             for ax in panel.axes:
                 color_y_axis_by_its_lines(panel, ax)

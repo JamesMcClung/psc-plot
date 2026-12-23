@@ -89,6 +89,17 @@ def test_needed_length_inches():
     assert fresh.needed_length_inches() == 0
 
 
+def test_follower_installs_its_sources_plan_without_planning():
+    _, _, source, renderer = make()
+    _, other_ax, _, _ = make(xlim=(0, 7))
+    follower = AxisTickLabels.for_axis(other_ax.xaxis, side="bottom", scale=LinearScale())
+    follower.plan_source = source
+    follower.replan(renderer)
+    assert follower.plan is None
+    follower.install()
+    assert follower.plan is source.plan and list(other_ax.xaxis.get_majorticklocs()) == [*source.plan.majors, *source.plan.boundaries]
+
+
 @pytest.mark.parametrize("side", ["left", "right"])
 def test_vertical_axis_texts_sit_outside_and_inside_span(side):
     fig = Figure(figsize=(3, 2), dpi=100)

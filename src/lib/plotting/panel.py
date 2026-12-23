@@ -92,7 +92,7 @@ class PanelColorbar:
     assignment: ColorbarAssignment
     texts: ColorbarText
     tick_labels: AxisTickLabels
-    """Its long axis' tick labels, planned by `Panel.replan_ticks`: one plan per bar, however many panels it keys."""
+    """Its long axis' tick labels, planned with the panel's: one plan per bar, however many panels it keys."""
 
 
 def _get_colorbar_colors_beneath(cbar: Colorbar) -> ColorsBeneath:
@@ -128,8 +128,6 @@ class Panel:
     inward_ticks: list[InwardTicks] = field(init=False, default_factory=list)
     tick_labels: dict[Axis, AxisTickLabels] = field(init=False, default_factory=dict)
     """Every cartesian plot axis' tick labels (not polar axes', nor colorbars')."""
-    _tick_plan_sources: dict[Axis, tuple[Panel, Axis]] = field(init=False, default_factory=dict)
-    """For an axis whose labels a shared neighbor shows, that panel and its axis: whose plan this one installs."""
 
     def update_data(self):
         for data_setter in self.data_setters:
@@ -319,43 +317,39 @@ class Panel:
         return leftmost
 
     def add_tick_labels(self):
-        """Tick labels for each cartesian axis, planned by `replan_ticks`. Call once the axes are shared: a shared
-        axis' labels show on one panel only (the stack's bottom, the row's leftmost), and the others install its plan."""
+        """Tick labels for each cartesian axis. Call `follow_shared_tick_plans` once every panel has its own."""
+        main = self.axes[0]
+        if main.name == "polar":
+            return
+        bottom = self._x_stack_bottom()  # a stack's x scale moves down to its bottom panel
+        self.tick_labels[main.xaxis] = AxisTickLabels.for_axis(main.xaxis, scale=bottom.scales_per_axis[(bottom.axes[0], "x")], side="bottom")
+        for i, ax in enumerate(self.axes):
+            self.tick_labels[ax.yaxis] = AxisTickLabels.for_axis(ax.yaxis, scale=self.scales_per_axis[(ax, "y")], side="left" if i == 0 else "right")
+
+    def follow_shared_tick_plans(self):
+        """A shared axis' labels show on one panel only, the stack's bottom or the row's leftmost; the others hide theirs
+        and install its plan. Call once the axes are shared."""
         main = self.axes[0]
         if main.name == "polar":
             return
         bottom, leftmost = self._x_stack_bottom(), self._y_row_leftmost()
-        if bottom is self:
-            self.tick_labels[main.xaxis] = AxisTickLabels.for_axis(main.xaxis, scale=self.scales_per_axis[(main, "x")], side="bottom")
-        else:
-            source = bottom.axes[0]
-            self.tick_labels[main.xaxis] = AxisTickLabels.for_axis(main.xaxis, scale=bottom.scales_per_axis[(source, "x")], side="bottom", show_offset_text=False)
-            self.tick_labels[main.xaxis].show_labels = False
-            self._tick_plan_sources[main.xaxis] = (bottom, source.xaxis)
+        for axis, source in ((main.xaxis, bottom.tick_labels[bottom.axes[0].xaxis]), (main.yaxis, leftmost.tick_labels[leftmost.axes[0].yaxis])):
+            labels = self.tick_labels[axis]
+            if source is not labels:
+                labels.plan_source = source
+                labels.show_labels = labels.show_offset_text = False
 
-        for i, ax in enumerate(self.axes):
-            side = "left" if i == 0 else "right"
-            labels = AxisTickLabels.for_axis(ax.yaxis, scale=self.scales_per_axis[(ax, "y")], side=side, show_offset_text=leftmost is self or i > 0)
-            if i == 0 and leftmost is not self:
-                labels.show_labels = False
-                self._tick_plan_sources[ax.yaxis] = (leftmost, leftmost.axes[0].yaxis)
-            self.tick_labels[ax.yaxis] = labels
+    def _all_tick_labels(self) -> list[AxisTickLabels]:
+        return [*self.tick_labels.values(), *(colorbar.tick_labels for colorbar in self.colorbars)]
 
     def replan_ticks(self, renderer: RendererBase):
-        """Plan every axis' and colorbar's ticks for their current size, and install them. An axis sharing another's takes that
-        one's plan (planning it afresh, so the order panels are replanned in doesn't matter)."""
-        for axis, labels in self.tick_labels.items():
-            if source := self._tick_plan_sources.get(axis):
-                panel, source_axis = source
-                source_labels = panel.tick_labels[source_axis]
-                source_labels.replan(renderer)
-                labels.adopt_plan(source_labels)
-            else:
-                labels.replan(renderer)
+        """Plan every axis' and colorbar's ticks for their current size. Then `install_ticks`, once every panel has replanned."""
+        for labels in self._all_tick_labels():
+            labels.replan(renderer)
+
+    def install_ticks(self):
+        for labels in self._all_tick_labels():
             labels.install()
-        for colorbar in self.colorbars:
-            colorbar.tick_labels.replan(renderer)
-            colorbar.tick_labels.install()
 
     def add_inward_ticks(self):
         """Inward ticks on every side of the plot area (polar axes keep their own) and on both long sides of each

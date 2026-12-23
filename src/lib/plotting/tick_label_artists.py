@@ -75,6 +75,8 @@ class AxisTickLabels:
     color: str | None = None
     colorbar: Colorbar | None = None
     """The colorbar whose long axis this is, if any: the ticks go in through it, since it resets its axis' locators on draw."""
+    plan_source: "AxisTickLabels | None" = None
+    """For an axis sharing another's, the labels whose plan it installs instead of making one."""
     plan: TickPlan | None = None
     texts: list[Text] = field(default_factory=list)
     outer_ticks: dict[SpineEnd, "OuterTick"] = field(default_factory=dict)
@@ -136,6 +138,9 @@ class AxisTickLabels:
         return measure
 
     def replan(self, renderer) -> None:
+        """Plan for the axis' current size, unless it follows a `plan_source`."""
+        if self.plan_source is not None:
+            return
         ax = self.axis.axes
         fig = ax.figure
         box = ax.get_window_extent(renderer)
@@ -152,11 +157,10 @@ class AxisTickLabels:
         )
         self.plan = plan_ticks(self._spec)
 
-    def adopt_plan(self, source: "AxisTickLabels") -> None:
-        """Take `source`'s plan instead of making one: for an axis sharing `source`'s, so both install the same ticks."""
-        self.plan, self._spec = source.plan, source._spec
-
     def install(self) -> None:
+        """Install the plan; one following a `plan_source` takes that one's, so its source must be replanned first."""
+        if self.plan_source is not None:
+            self.plan, self._spec = self.plan_source.plan, self.plan_source._spec
         if self.plan is None or self._spec is None:
             raise RuntimeError("replan() must run before install()")
         plan, spec = self.plan, self._spec
