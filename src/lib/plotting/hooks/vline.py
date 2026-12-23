@@ -1,6 +1,7 @@
 from lib.parsing import parse_util
 from lib.parsing.args_registry import arg_parser
 from lib.plotting.hook import Hook
+from lib.plotting.style import scaled_font_size
 
 
 class VLine(Hook):
@@ -24,6 +25,7 @@ class VLine(Hook):
             self.pos,
             message.axes.get_ybound()[0],
             self.label,
+            fontsize=scaled_font_size("axes.labelsize"),
             horizontalalignment="center",
             verticalalignment="baseline",
             bbox=dict(
