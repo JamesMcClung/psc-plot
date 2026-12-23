@@ -186,6 +186,7 @@ class Grid:
         renderer = self.fig.canvas.get_renderer()
         self.update_junction_lines(renderer)
         for panel in self.panels.values():
+            panel.update_boundary_ticks(renderer)
             panel.update_cbar_bottom_texts()
 
     def _wire_suptitle(self, panel: Panel):

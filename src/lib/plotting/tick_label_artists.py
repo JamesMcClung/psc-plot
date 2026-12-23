@@ -1,6 +1,8 @@
 """Renders a `TickPlan` on a matplotlib axis: fixed tick locators, matplotlib's own labels off, and our own `Text`s (placed by the plan, tucked and on rows) in their place.
 
-The texts are added to the axes, so they count in its tight bbox. Each sits at its tick's data position and is shifted by a `ScaledTranslation` in inches, so a later resize of the axes can't misplace the tuck or the pad."""
+The texts are added to the axes, so they count in its tight bbox. Each sits at its tick's data position and is shifted by a `ScaledTranslation` in inches, so a later resize of the axes can't misplace the tuck or the pad.
+
+A boundary label also gets the axis' only outer tick, a line out from the spine through the labels, so it reads as the axis end's value rather than a minor's."""
 
 from dataclasses import dataclass, field
 from typing import Literal
@@ -10,9 +12,10 @@ from matplotlib import pyplot as plt
 from matplotlib.axis import Axis
 from matplotlib.colorbar import Colorbar
 from matplotlib.font_manager import FontProperties
+from matplotlib.lines import Line2D
 from matplotlib.text import Text
 from matplotlib.ticker import FixedLocator, NullFormatter
-from matplotlib.transforms import ScaledTranslation
+from matplotlib.transforms import Affine2D, ScaledTranslation
 
 from lib.plotting.tick_plan import TICK_LABEL_MIN_GAP, AxisSpec, TickPlan, axis_position, plan_ticks
 from lib.scale import Scale
@@ -39,6 +42,8 @@ class AxisTickLabels:
     """The colorbar whose long axis this is, if any: the ticks go in through it, since it resets its axis' locators on draw."""
     plan: TickPlan | None = None
     texts: list[Text] = field(default_factory=list)
+    boundary_ticks: list[Line2D] = field(default_factory=list)
+    """One per boundary label drawn; `update_boundary_ticks` sets their length once the labels are drawn."""
     _spec: AxisSpec | None = None
     _measured: dict[str, tuple[float, float]] = field(default_factory=dict)
     _probe: Text | None = None
@@ -133,9 +138,10 @@ class AxisTickLabels:
         # which moves the axes' title down onto an x axis it then thinks may be on top.
         self.axis.offsetText.set_visible(False)
 
-        for text in self.texts:
-            text.remove()
+        for artist in [*self.texts, *self.boundary_ticks]:
+            artist.remove()
         self.texts = []
+        self.boundary_ticks = []
 
         pad = plt.rcParams[f"{self._rc}tick.major.pad"]
         row_height = max((spec.measure(label.text)[1] for label in plan.labels), default=0.0) + TICK_LABEL_MIN_GAP
@@ -157,7 +163,26 @@ class AxisTickLabels:
                 text = Text(*position, label.text, ha=ha, va=va, color=self._color(), fontproperties=self._font(), clip_on=False, transform=base + shift)
                 ax.add_artist(text)
                 self.texts.append(text)
+                if label.kind == "boundary":
+                    self._add_boundary_tick(base, position)
         self._place_offset_text(pad, row_height)
+
+    def _add_boundary_tick(self, base, position: tuple[float, float]) -> None:
+        ax = self.axis.axes
+        # Pinned in points from the tick's spot on the spine, like the grid's junction lines, which it matches.
+        transform = Affine2D().scale(1 / 72) + ax.figure.dpi_scale_trans + ScaledTranslation(*position, base)
+        line = Line2D([0.0, 0.0], [0.0, 0.0], transform=transform, color=plt.rcParams["axes.edgecolor"], linewidth=plt.rcParams["axes.linewidth"], solid_capstyle="butt", clip_on=False, visible=False)
+        line.set_in_layout(False)
+        ax.figure.add_artist(line)  # not the axes', whose `lines` other code reads for data
+        self.boundary_ticks.append(line)
+
+    def update_boundary_ticks(self, renderer) -> None:
+        """Stretch the boundary ticks through the drawn labels. Call after they're drawn."""
+        length = self.extent_from_spine(renderer) or 0.0
+        away = -1.0 if self.side in ("bottom", "left") else 1.0
+        for line in self.boundary_ticks:
+            line.set_data([0.0, 0.0], [0.0, away * length]) if self._horizontal else line.set_data([0.0, away * length], [0.0, 0.0])
+            line.set_visible(length > 0.0)
 
     def _place_offset_text(self, pad: float, row_height: float) -> None:
         ax = self.axis.axes
