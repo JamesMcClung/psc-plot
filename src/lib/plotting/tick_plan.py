@@ -30,8 +30,6 @@ class AxisSpec:
     length: float
     """Points."""
     horizontal: bool
-    flush: tuple[bool, bool]
-    """Whether the (lower, upper) end meets another panel's edge."""
     measure: Callable[[str], tuple[float, float]]
     """Label text → (width, height) in points."""
     pinned_exponent: int | None = None

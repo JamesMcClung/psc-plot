@@ -10,7 +10,7 @@ def measure(text: str) -> tuple[float, float]:
 
 
 def spec(**kw) -> AxisSpec:
-    return AxisSpec(**{"scale": LinearScale(), "lower": 0.0, "upper": 1.0, "length": 300.0, "horizontal": True, "flush": (False, False), "measure": measure, **kw})
+    return AxisSpec(**{"scale": LinearScale(), "lower": 0.0, "upper": 1.0, "length": 300.0, "horizontal": True, "measure": measure, **kw})
 
 
 def _extent(text: str) -> float:
@@ -55,9 +55,8 @@ def test_tucked_to_box_not_tick():
     assert first.center - 6.0 * len(first.text) / 2 == pytest.approx(TICK_LABEL_MIN_GAP)
 
 
-@pytest.mark.parametrize("flush", [(False, False), (True, True)])
-def test_ends_inset_by_the_gap(flush):
-    labels = sorted(plan_ticks(spec(flush=flush)).labels, key=lambda l: l.center)
+def test_ends_inset_by_the_gap():
+    labels = sorted(plan_ticks(spec()).labels, key=lambda l: l.center)
     assert labels[0].center - _extent(labels[0].text) / 2 == pytest.approx(TICK_LABEL_MIN_GAP)
     assert labels[-1].center + _extent(labels[-1].text) / 2 == pytest.approx(300.0 - TICK_LABEL_MIN_GAP)
 

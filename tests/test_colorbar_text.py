@@ -67,7 +67,7 @@ def _offset_text(lower: float, upper: float) -> str:
     from lib.plotting.tick_plan import AxisSpec, plan_ticks
     from lib.scale import LinearScale
 
-    plan = plan_ticks(AxisSpec(LinearScale(), lower, upper, 200.0, False, (False, False), lambda t: (6.0 * len(t), 10.0)))
+    plan = plan_ticks(AxisSpec(LinearScale(), lower, upper, 200.0, False, lambda t: (6.0 * len(t), 10.0)))
     texts = ColorbarText(None, Text(), Text())
     texts.update_bottom(plan)
     return texts.bottom.get_text()

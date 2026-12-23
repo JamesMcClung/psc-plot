@@ -30,7 +30,6 @@ class AxisTickLabels:
     scale: Scale
     """The panel's resolved scale for this axis."""
     side: Side
-    flush: tuple[bool, bool]
     pinned_exponent: int | None
     offset_text: Text
     show_offset_text: bool = True
@@ -45,10 +44,10 @@ class AxisTickLabels:
     _probe: Text | None = None
 
     @classmethod
-    def for_axis(cls, axis: Axis, *, scale: Scale, side: Side, flush: tuple[bool, bool] = (False, False), pinned_exponent: int | None = None, show_offset_text: bool = True, colorbar: Colorbar | None = None) -> "AxisTickLabels":
+    def for_axis(cls, axis: Axis, *, scale: Scale, side: Side, pinned_exponent: int | None = None, show_offset_text: bool = True, colorbar: Colorbar | None = None) -> "AxisTickLabels":
         offset_text = Text(text="", clip_on=False)
         axis.axes.add_artist(offset_text)
-        labels = cls(axis, scale, side, flush, pinned_exponent, offset_text, show_offset_text, colorbar=colorbar)
+        labels = cls(axis, scale, side, pinned_exponent, offset_text, show_offset_text, colorbar=colorbar)
         # matplotlib places the axis label past its own tick labels' boxes, which are empty now: past ours instead.
         # The method is private, so a matplotlib without it would silently put axis labels over our texts.
         if not callable(getattr(Axis, "_get_tick_boxes_siblings", None)):
@@ -105,7 +104,6 @@ class AxisTickLabels:
             upper=float(upper),
             length=(box.width if self._horizontal else box.height) * 72 / fig.dpi,
             horizontal=self._horizontal,
-            flush=self.flush,
             measure=self._measure(renderer),
             pinned_exponent=self.pinned_exponent,
         )

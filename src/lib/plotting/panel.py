@@ -325,21 +325,18 @@ class Panel:
         main = self.axes[0]
         if main.name == "polar":
             return
-        # A y axis meets its neighbor's where panels stack (a twin's only if the neighbor has a twin too); an x axis where they sit side by side.
-        x_flush = (self.shared_y_left is not None, self.shared_y_right is not None)
         bottom, leftmost = self._x_stack_bottom(), self._y_row_leftmost()
         if bottom is self:
-            self.tick_labels[main.xaxis] = AxisTickLabels.for_axis(main.xaxis, scale=self.scales_per_axis[(main, "x")], side="bottom", flush=x_flush)
+            self.tick_labels[main.xaxis] = AxisTickLabels.for_axis(main.xaxis, scale=self.scales_per_axis[(main, "x")], side="bottom")
         else:
             source = bottom.axes[0]
-            self.tick_labels[main.xaxis] = AxisTickLabels.for_axis(main.xaxis, scale=bottom.scales_per_axis[(source, "x")], side="bottom", flush=x_flush, show_offset_text=False)
+            self.tick_labels[main.xaxis] = AxisTickLabels.for_axis(main.xaxis, scale=bottom.scales_per_axis[(source, "x")], side="bottom", show_offset_text=False)
             self.tick_labels[main.xaxis].show_labels = False
             self._tick_plan_sources[main.xaxis] = (bottom, source.xaxis)
 
         for i, ax in enumerate(self.axes):
-            y_flush = (self.shared_x_below is not None and len(self.shared_x_below.axes) > i, self.shared_x_above is not None and len(self.shared_x_above.axes) > i)
             side = "left" if i == 0 else "right"
-            labels = AxisTickLabels.for_axis(ax.yaxis, scale=self.scales_per_axis[(ax, "y")], side=side, flush=y_flush, show_offset_text=leftmost is self or i > 0)
+            labels = AxisTickLabels.for_axis(ax.yaxis, scale=self.scales_per_axis[(ax, "y")], side=side, show_offset_text=leftmost is self or i > 0)
             if i == 0 and leftmost is not self:
                 labels.show_labels = False
                 self._tick_plan_sources[ax.yaxis] = (leftmost, leftmost.axes[0].yaxis)
