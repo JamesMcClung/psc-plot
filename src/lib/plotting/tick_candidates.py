@@ -11,9 +11,11 @@ from lib.plotting.tick_format import decimals, linear_labels, log_labels
 from lib.scale import LinearScale, LogScale, Scale, SymLogScale
 
 MIN_MINOR_SPACING = 4.0
-"""Points. Linear minors are dropped to a coarser count (9, 3, 1, none) until they're at least this far apart on screen."""
+"""Points. Linear minors are dropped to a coarser count (see `_MINOR_COUNTS`, then none) until they're at least this far apart on screen."""
 MAX_MAJORS = 40
 _LINEAR_MANTISSAS = (1, 2, 5)
+_MINOR_COUNTS = {1: (9, 3, 1), 2: (9, 3, 1), 5: (4,)}
+"""Minors per major interval to try, densest first, by the major step's mantissa. A 5 × 10ᵏ step splits only into 1 × 10ᵏ steps: halves and tenths of it would fall between round numbers."""
 _LOG_STRIDES = (2, 3, 5, 10)
 _REL_TOL = 1e-9
 _SIG_DIGITS = 12
@@ -101,8 +103,12 @@ def _multiples(step: float, lower: float, upper: float) -> list[float]:
     return [_step_multiple(n, step) for n in range(first, last + 1)]
 
 
+def _step_mantissa(step: float) -> int:
+    return round(step / 10.0 ** math.floor(math.log10(step)))
+
+
 def _linear_minor_rule(step: float, lower: float, upper: float, probes: Sequence[tuple[float, float]]) -> MinorRule:
-    """Minors at 9, 3 or 1 per major interval, the most that stay ≥ MIN_MINOR_SPACING apart on screen, extended to the view's edges.
+    """Minors at one of the step's `_MINOR_COUNTS` per major interval, the most that stay ≥ MIN_MINOR_SPACING apart on screen, extended to the view's edges.
 
     `probes` are intervals of one step to measure on screen; the tightest decides, since the scale may not be linear (log rung 1)."""
 
@@ -117,7 +123,7 @@ def _linear_minor_rule(step: float, lower: float, upper: float, probes: Sequence
                 widths.append(width)
         if not widths:
             return ()
-        for n in (9, 3, 1):
+        for n in _MINOR_COUNTS[_step_mantissa(step)]:
             if min(widths) / (n + 1) >= MIN_MINOR_SPACING:
                 h = step / (n + 1)
                 tol = _REL_TOL * (upper - lower)

@@ -34,9 +34,16 @@ def test_log_rung_3_minors():
 
 
 def test_linear_minors_odd_counts():
+    c = next(c for c in candidates(LinearScale(), 0, 2, None) if c.majors == (0, 1, 2))
+    assert np.allclose(c.minor_rule(lambda v: v * 1000), np.arange(0.1, 2, 0.1)[[i for i in range(19) if i != 9]])  # 9 per interval
+    assert np.allclose(c.minor_rule(lambda v: v * 20), [0.25, 0.5, 0.75, 1.25, 1.5, 1.75])  # 3 per interval when tighter
+    assert np.allclose(c.minor_rule(lambda v: v * 10), [0.5, 1.5])  # 1 per interval when tight
+
+
+def test_linear_minors_of_a_5_step_split_it_in_5():
     c = next(c for c in candidates(LinearScale(), 0, 1, None) if c.majors == (0, 0.5, 1))
-    assert np.allclose(c.minor_rule(lambda v: v * 1000), np.arange(0.05, 1, 0.05)[[i for i in range(19) if i != 9]])  # 9 per interval
-    assert np.allclose(c.minor_rule(lambda v: v * 20), [0.25, 0.75])  # 1 per interval when tight
+    assert np.allclose(c.minor_rule(lambda v: v * 1000), [0.1, 0.2, 0.3, 0.4, 0.6, 0.7, 0.8, 0.9])
+    assert c.minor_rule(lambda v: v * 20) == ()  # 4 per interval don't fit, and no other count is allowed
 
 
 def test_symlog_blank_axis_gets_linear_fallback():
