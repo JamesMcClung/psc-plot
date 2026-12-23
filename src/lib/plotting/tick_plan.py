@@ -100,7 +100,7 @@ def _needed_length(fractions: Sequence[float], extents: Sequence[float]) -> floa
     """The least length at which the labels fit. Positions scale with length and tucking only clamps them, so each
     neighbor gap only grows with length, and bisection finds the threshold."""
     lower = 0.0
-    estimate = upper = sum(extents) + (len(extents) + 2) * TICK_LABEL_MIN_GAP  # gaps between and at both ends
+    estimate = upper = sum(extents) + (len(extents) + 2) * TICK_LABEL_MIN_GAP  # a gap per label, and one at each end
     for _ in range(_MAX_DOUBLINGS):
         if _fits(_major_boxes(fractions, extents, upper)):
             break
