@@ -4,6 +4,7 @@ The texts are added to the axes, so they count in its tight bbox. Each sits at i
 
 Each end of a labeled axis gets the axis' only outer ticks, as long as a major inward tick: dark gray for a boundary label, so it reads as the axis end's value rather than a minor's, or in the ticks' color for a major marking the end itself."""
 
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Literal
 
@@ -116,7 +117,7 @@ class AxisTickLabels:
         color = plt.rcParams[f"{self._rc}tick.labelcolor"]
         return plt.rcParams[f"{self._rc}tick.color"] if color == "inherit" else color
 
-    def _measure(self, renderer, *, boundary: bool) -> "callable":
+    def _measure(self, renderer, *, boundary: bool) -> Callable[[str], tuple[float, float]]:
         fig = self.axis.axes.figure
         if self._probe is None:
             self._probe = Text(fontproperties=self._font())
