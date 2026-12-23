@@ -42,8 +42,6 @@ class Grid:
         """Rows `r` whose panels sit flush against those of row `r + 1`, sharing their x axes."""
         self.flush_col_boundaries: set[int] = set()
         """Columns `c` whose panels sit flush against those of column `c + 1`, sharing their y axes."""
-        self.junction_lines: list[Line2D] = []
-        """The separator lines where flush panels meet, one per junction side."""
         self._junctions: list[tuple[Line2D, tuple[float, float], tuple[AxisTickLabels, SpineEnd], tuple[AxisTickLabels, SpineEnd]]] = []
         """Each junction line, its direction, and the two sides' labels with their spines' ends at the junction."""
         self.corner_label_groups: list[list[tuple[Panel, CornerLabel]]] = []
@@ -161,10 +159,13 @@ class Grid:
         transform = Affine2D().scale(1 / 72) + self.fig.dpi_scale_trans + ScaledTranslation(*corner, ax.transAxes)
         line = Line2D([0.0, 0.0], [0.0, 0.0], transform=transform, color=plt.rcParams["axes.edgecolor"], linewidth=plt.rcParams["axes.linewidth"], solid_capstyle="butt", clip_on=False, visible=False)
         self.fig.add_artist(line)  # not the axes', whose `lines` other code reads for data
-        line.set_clip_on(False)
         line.set_in_layout(False)
-        self.junction_lines.append(line)
         self._junctions.append((line, direction, first, second))
+
+    @property
+    def junction_lines(self) -> list[Line2D]:
+        """The separator lines where flush panels meet, one per junction side."""
+        return [line for line, *_ in self._junctions]
 
     def update_junction_lines(self, renderer: RendererBase):
         """Stretch each junction line through the labels on its side. Call after the labels are placed."""
