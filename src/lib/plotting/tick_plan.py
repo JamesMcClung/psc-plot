@@ -33,6 +33,8 @@ class AxisSpec:
     measure: Callable[[str], tuple[float, float]]
     """Label text → (width, height) in points."""
     pinned_exponent: int | None = None
+    measure_boundary: Callable[[str], tuple[float, float]] | None = None
+    """`measure` for boundary labels, which may be styled apart; `None` measures them like the majors."""
 
 
 @dataclass(frozen=True)
@@ -76,8 +78,9 @@ def _tucked(center: float, extent: float, length: float, insets: tuple[float, fl
     return max(insets[0] + extent / 2, min(center, length - insets[1] - extent / 2))
 
 
-def _extent(spec: AxisSpec, text: str) -> float:
-    width, height = spec.measure(text)
+def _extent(spec: AxisSpec, text: str, kind: Literal["major", "boundary"] = "major") -> float:
+    measure = spec.measure_boundary if kind == "boundary" and spec.measure_boundary is not None else spec.measure
+    width, height = measure(text)
     return width if spec.horizontal else height
 
 
@@ -182,7 +185,7 @@ def plan_ticks(spec: AxisSpec) -> TickPlan:
         else:
             place = places[nearest]
             text, _ = boundary_text(value, fallback if place is None else place, log_form=candidate.log_form, offset=candidate.offset, exponent=candidate.exponent)
-        extent = _extent(spec, text)
+        extent = _extent(spec, text, "boundary")
         box = (_tucked(position, extent, spec.length, insets), extent)
         for row in (0, 1) if spec.horizontal else (0,):
             if all(_apart(box, other) for other in rows[row]):

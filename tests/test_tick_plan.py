@@ -180,3 +180,9 @@ def test_symlog_boundary_rule_by_region():
     plan = plan_ticks(spec(scale=SymLogScale(1.0), lower=0.2, upper=50))
     # 0.2 is in the linear region: one place finer than "1"; 50 is on the log side: one more significant figure than "30"
     assert plan.majors == (1.0, 3.0, 10.0, 30.0) and _boundary_texts(plan) == ["0.2", "50"]
+
+
+def test_boundaries_measured_by_their_own_measure():
+    tall = lambda t: (6.0 * len(t), 100.0)
+    plain, styled = plan_ticks(spec(upper=0.97, horizontal=False)), plan_ticks(spec(upper=0.97, horizontal=False, measure_boundary=tall))
+    assert plain.boundaries and not styled.boundaries  # too tall to fit beside the majors
