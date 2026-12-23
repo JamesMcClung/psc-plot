@@ -118,19 +118,28 @@ def linear_labels(values: Sequence[float], lower: float, upper: float, pinned_ex
 
 
 def boundary_text(value: float, place: int, *, log_form: Literal["plain", "power"] | None, offset: float = 0.0, exponent: int = 0) -> tuple[str, str]:
-    """(text, mantissa) of a boundary tick's label, rounded to 10**(place − 1) with trailing zeros kept. `place` is in the label's own space: factored for linear (`log_form=None`: the value is factored as (value − offset) / 10**exponent), the value's for symlog's linear region. Log sides use `log_boundary_text`."""
+    """(text, mantissa) of a boundary tick's label, rounded to 10**(place − 1) with trailing zeros kept. `place` is in the label's own space: factored for linear (`log_form=None`: the value is factored as (value − offset) / 10**exponent), the value's for symlog's linear region. Log sides use `log_boundary_text`.
+
+    A nonzero value that rounds to zero keeps its sign, + included, so its label can't pass for a major at 0."""
     step = place - 1
     if log_form == "power":
         rounded = float(f"{round(value, -step):.{_SIG_DIGITS - 1}e}")
         if rounded == 0:
-            return "0", "0"
+            text = _minus(_zero_sign(value) + "0")
+            return text, text
         mantissa, exp = _split_scientific(rounded, max(0, math.floor(math.log10(abs(rounded)) + 1e-9) - step))
         return _power_text("-" if rounded < 0 else "", mantissa, exp), mantissa
     shown = value if log_form == "plain" else (value - offset) / 10.0**exponent
     rounded = float(f"{round(shown, -step):.{_SIG_DIGITS - 1}e}")
     body = f"{abs(rounded):.{max(0, -step)}f}"
-    text = _minus(("-" if rounded < 0 else "") + body)
+    sign = _zero_sign(shown) if rounded == 0 else ("-" if rounded < 0 else "")
+    text = _minus(sign + body)
     return text, text
+
+
+def _zero_sign(value: float) -> str:
+    """The sign written on a label that rounded `value` to zero."""
+    return "-" if value < 0 else "+" if value > 0 else ""
 
 
 def log_boundary_text(value: float, significant: int, *, log_form: Literal["plain", "power"]) -> tuple[str, str]:

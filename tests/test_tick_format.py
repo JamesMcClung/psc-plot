@@ -73,7 +73,13 @@ def test_linear_labels_plain():
         (2.7e-5, 0, {"log_form": None, "exponent": -5}, "2.7"),
         (123456, 4, {"log_form": None}, "123000"),
         (99600, 4, {"log_form": "power"}, P(r"1.00\times10^{5}")),
-        (0.001, -1, {"log_form": None}, "0.00"),
+        (0.001, -1, {"log_form": None}, "+0.00"),
+        (-0.001, -1, {"log_form": None}, "−0.00"),
+        (0.0, -1, {"log_form": None}, "0.00"),
+        (-0.4, 1, {"log_form": "plain"}, "−0"),
+        (1200.003, -1, {"log_form": None, "offset": 1200.0}, "+0.00"),
+        (40, 4, {"log_form": "power"}, "+0"),
+        (-40, 4, {"log_form": "power"}, "−0"),
     ],
 )
 def test_boundary_text(value, place, kwargs, text):
