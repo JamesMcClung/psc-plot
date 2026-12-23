@@ -70,14 +70,10 @@ def axis_position(spec: AxisSpec, value: float) -> float:
     return (float(transform.transform(value)) - lo) / (hi - lo) * spec.length
 
 
-def _insets(spec: AxisSpec) -> tuple[float, float]:
-    # Text keeps the gap from either end, as from a neighbor: a line may run out from the edge there (a junction's separator, or a boundary's tick).
-    return (TICK_LABEL_MIN_GAP, TICK_LABEL_MIN_GAP)
-
-
-def _tucked(center: float, extent: float, length: float, insets: tuple[float, float]) -> float:
-    """`center` slid so the label's box lies inside the axis' ends (clamped to the box edge, not to the tick)."""
-    return max(insets[0] + extent / 2, min(center, length - insets[1] - extent / 2))
+def _tucked(center: float, extent: float, length: float) -> float:
+    """`center` slid so the label's box lies inside the axis' ends (clamped to the box edge, not to the tick).
+    It keeps the gap from either end, as from a neighbor: a line may run out from the edge there (a junction's separator, or a boundary's tick)."""
+    return max(TICK_LABEL_MIN_GAP + extent / 2, min(center, length - TICK_LABEL_MIN_GAP - extent / 2))
 
 
 def _extent(spec: AxisSpec, text: str, kind: Literal["major", "boundary"] = "major") -> float:
@@ -91,9 +87,8 @@ def _apart(a: tuple[float, float], b: tuple[float, float]) -> bool:
     return abs(a[0] - b[0]) - (a[1] + b[1]) / 2 >= TICK_LABEL_MIN_GAP - 1e-9
 
 
-def _major_boxes(spec: AxisSpec, fractions: Sequence[float], extents: Sequence[float], length: float) -> list[tuple[float, float]]:
-    insets = _insets(spec)
-    return [(_tucked(f * length, e, length, insets), e) for f, e in zip(fractions, extents)]
+def _major_boxes(fractions: Sequence[float], extents: Sequence[float], length: float) -> list[tuple[float, float]]:
+    return [(_tucked(f * length, e, length), e) for f, e in zip(fractions, extents)]
 
 
 def _fits(boxes: Sequence[tuple[float, float]]) -> bool:
@@ -101,13 +96,13 @@ def _fits(boxes: Sequence[tuple[float, float]]) -> bool:
     return all(_apart(a, b) for a, b in zip(ordered, ordered[1:]))
 
 
-def _needed_length(spec: AxisSpec, fractions: Sequence[float], extents: Sequence[float]) -> float:
+def _needed_length(fractions: Sequence[float], extents: Sequence[float]) -> float:
     """The least length at which the labels fit. Positions scale with length and tucking only clamps them, so each
     neighbor gap only grows with length, and bisection finds the threshold."""
     lower = 0.0
-    estimate = upper = sum(extents) + len(extents) * TICK_LABEL_MIN_GAP + sum(_insets(spec))
+    estimate = upper = sum(extents) + (len(extents) + 2) * TICK_LABEL_MIN_GAP  # gaps between and at both ends
     for _ in range(_MAX_DOUBLINGS):
-        if _fits(_major_boxes(spec, fractions, extents, upper)):
+        if _fits(_major_boxes(fractions, extents, upper)):
             break
         lower, upper = upper, 2 * upper
     else:
@@ -116,7 +111,7 @@ def _needed_length(spec: AxisSpec, fractions: Sequence[float], extents: Sequence
         return estimate
     for _ in range(_BISECT_STEPS):
         middle = (lower + upper) / 2
-        lower, upper = (lower, middle) if _fits(_major_boxes(spec, fractions, extents, middle)) else (middle, upper)
+        lower, upper = (lower, middle) if _fits(_major_boxes(fractions, extents, middle)) else (middle, upper)
     return upper
 
 
@@ -133,7 +128,7 @@ def _score(spec: AxisSpec, candidate: Candidate) -> _Scored:
     unit = replace(spec, length=1.0)  # fractions don't depend on the length, which may not be known yet (zero)
     fractions = [axis_position(unit, v) for v in candidate.majors]
     extents = [_extent(spec, t) for t in candidate.texts]
-    fits = _fits(_major_boxes(spec, fractions, extents, spec.length))
+    fits = _fits(_major_boxes(fractions, extents, spec.length))
     widths = sum(spec.measure(t)[0] for t in candidate.texts)
     return _Scored(candidate, fractions, extents, fits, widths / spec.length if spec.length > 0 else float("inf"))
 
@@ -165,7 +160,7 @@ def plan_ticks(spec: AxisSpec) -> TickPlan:
         return TickPlan((), (), (), (), 0.0, 0, "", 0.0)
     chosen = _choose(scored)
     candidate = chosen.candidate
-    boxes = _major_boxes(spec, chosen.fractions, chosen.extents, spec.length)
+    boxes = _major_boxes(chosen.fractions, chosen.extents, spec.length)
     labels = [PlannedLabel(v, t, "major", center, 0) for v, t, (center, _) in zip(candidate.majors, candidate.texts, boxes)]
     rows: dict[int, list[tuple[float, float]]] = {0: list(boxes), 1: []}
 
@@ -175,7 +170,6 @@ def plan_ticks(spec: AxisSpec) -> TickPlan:
     known = [p for p in places if p is not None]
     fallback = min(known) if known else 0  # a bare "0" has no place of its own
     most_figures = max((f for t in candidate.texts if (f := significant_figures(t)) is not None), default=1)  # nor figures
-    insets = _insets(spec)
     major_positions = [f * spec.length for f in chosen.fractions]
     for value in (spec.lower, spec.upper):
         position = axis_position(spec, value)
@@ -190,7 +184,7 @@ def plan_ticks(spec: AxisSpec) -> TickPlan:
             place = places[nearest]
             text = boundary_text(value, fallback if place is None else place, log_form=candidate.log_form, offset=candidate.offset, exponent=candidate.exponent)
         extent = _extent(spec, text, "boundary")
-        box = (_tucked(position, extent, spec.length, insets), extent)
+        box = (_tucked(position, extent, spec.length), extent)
         for row in (0, 1) if spec.horizontal else (0,):
             if all(_apart(box, other) for other in rows[row]):
                 rows[row].append(box)
@@ -200,5 +194,5 @@ def plan_ticks(spec: AxisSpec) -> TickPlan:
 
     taken = set(candidate.majors) | set(boundaries)
     minors = tuple(v for v in candidate.minor_rule(lambda v: axis_position(spec, v)) if v not in taken)
-    needed = _needed_length(spec, chosen.fractions, chosen.extents)
+    needed = _needed_length(chosen.fractions, chosen.extents)
     return TickPlan(candidate.majors, minors, tuple(boundaries), tuple(labels), candidate.offset, candidate.exponent, candidate.offset_text, needed, tuple(end_majors))

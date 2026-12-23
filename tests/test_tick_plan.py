@@ -157,7 +157,7 @@ def test_needed_length_gives_up_on_labels_that_never_fit():
     from lib.plotting.tick_plan import _needed_length
 
     with pytest.warns(UserWarning, match="never fit"):
-        needed = _needed_length(spec(), [0.5, 0.5], [6.0, 6.0])  # one position: no length separates them
+        needed = _needed_length([0.5, 0.5], [6.0, 6.0])  # one position: no length separates them
     assert 0 < needed < float("inf")
 
 
