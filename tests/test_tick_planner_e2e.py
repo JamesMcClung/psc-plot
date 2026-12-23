@@ -32,12 +32,9 @@ def test_symlog_far_from_zero_has_labeled_majors():
     assert len(_majors(labels)) >= 2 and len(labels.texts) >= 2
 
 
-def test_stacked_upper_panel_draws_no_x_labels():
+def test_stacked_upper_panel_installs_the_lower_ones_ticks():  # that it draws no labels is test_tick_labels'
     plot = _plot("pfd ex_ec --copy -i t=0 -v y --copy ex_ec -i t=-1 -v y loc=1,2")
-    upper, lower = plot.grid.panels[(1, 1)], plot.grid.panels[(1, 2)]
-    upper_x, lower_x = upper.axes[0].xaxis, lower.axes[0].xaxis
-    assert not upper.tick_labels[upper_x].texts
-    assert len(lower.tick_labels[lower_x].texts) >= 2
+    upper_x, lower_x = plot.grid.panels[(1, 1)].axes[0].xaxis, plot.grid.panels[(1, 2)].axes[0].xaxis
     assert np.array_equal(upper_x.get_majorticklocs(), lower_x.get_majorticklocs())
 
 
