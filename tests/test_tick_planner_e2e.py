@@ -3,6 +3,7 @@
 import numpy as np
 import pytest
 from conftest import _DATA_DIR
+from matplotlib import pyplot as plt
 from matplotlib.colors import same_color
 
 from lib.config import PscPlotConfig
@@ -183,32 +184,34 @@ def test_near_constant_colorbar_plans():
     assert len(set(plan.majors)) >= 2 and plan.offset == 1.0
 
 
-def test_boundary_labels_get_an_outer_tick_through_the_labels():
+def test_axis_ends_get_outer_ticks_as_long_as_majors():
+    """`hx_fc` at t=0 spans y ∈ [0, 0.94]: a major marks the low end, a boundary label the high one; z has boundaries both ends."""
     plot = _plot("pfd hx_fc -i t=0 -v y")
     renderer = plot.fig.canvas.get_renderer()
     panel = plot.grid.panels[(1, 1)]
-    box = panel.axes[0].get_window_extent(renderer)
-    for axis in (panel.axes[0].xaxis, panel.axes[0].yaxis):
-        labels = panel.tick_labels[axis]
-        boundaries = [label for label in labels.plan.labels if label.kind == "boundary"]
-        assert boundaries and len(labels.boundary_ticks) == len(boundaries)
-        extent = labels.extent_from_spine(renderer) * plot.fig.dpi / 72
-        for line, label in zip(labels.boundary_ticks, boundaries):
-            assert line.get_visible()
-            (x0, y0), (x1, y1) = _line_points(line)
-            if axis is panel.axes[0].xaxis:
-                assert x0 == pytest.approx(x1) and x0 == pytest.approx(panel.axes[0].transData.transform((label.value, 0))[0], abs=0.5)
-                assert y0 == pytest.approx(box.y0, abs=0.5) and y0 - y1 == pytest.approx(extent, abs=0.5)  # down through the labels
-            else:
-                assert y0 == pytest.approx(y1) and y0 == pytest.approx(panel.axes[0].transData.transform((0, label.value))[1], abs=0.5)
-                assert x0 == pytest.approx(box.x0, abs=0.5) and x0 - x1 == pytest.approx(extent, abs=0.5)  # left through the labels
+    ax = panel.axes[0]
+    box = ax.get_window_extent(renderer)
+    size = plt.rcParams["xtick.major.size"] * plot.fig.dpi / 72
+    x_ticks = panel.tick_labels[ax.xaxis].outer_ticks
+    assert {end: tick.kind for end, tick in x_ticks.items()} == {0: "major", 1: "boundary"}
+    assert same_color(x_ticks[0].line.get_color(), plt.rcParams["xtick.color"]) and same_color(x_ticks[1].line.get_color(), BOUNDARY_COLOR)
+    for end, tick in x_ticks.items():
+        (x0, y0), (x1, y1) = _line_points(tick.line)
+        assert x0 == pytest.approx(x1) and x0 == pytest.approx(box.x1 if end else box.x0, abs=0.5)
+        assert y0 == pytest.approx(box.y0, abs=0.5) and y0 - y1 == pytest.approx(size)  # down from the spine
+    y_ticks = panel.tick_labels[ax.yaxis].outer_ticks
+    assert {end: tick.kind for end, tick in y_ticks.items()} == {0: "boundary", 1: "boundary"}
+    for end, tick in y_ticks.items():
+        (x0, y0), (x1, y1) = _line_points(tick.line)
+        assert y0 == pytest.approx(y1) and y0 == pytest.approx(box.y1 if end else box.y0, abs=0.5)
+        assert x0 == pytest.approx(box.x0, abs=0.5) and x0 - x1 == pytest.approx(size)  # left from the spine
 
 
-def test_one_boundary_tick_per_drawn_boundary_label():
+def test_no_outer_ticks_on_hidden_labels():
     plot = _plot(STACK)
     for panel in plot.grid.panels.values():
         for labels in panel.tick_labels.values():
-            assert len(labels.boundary_ticks) == (len(labels.plan.boundaries) if labels.show_labels else 0)
+            assert bool(labels.outer_ticks) == labels.show_labels
 
 
 def test_boundary_labels_italic_and_gray():

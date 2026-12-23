@@ -242,11 +242,6 @@ class Panel:
         for corner_label in self.corner_labels:
             corner_label.update_color()
 
-    def update_boundary_ticks(self, renderer: RendererBase):
-        """Stretch every axis' and colorbar's boundary ticks through its labels. Call once they're drawn."""
-        for labels in [*self.tick_labels.values(), *(colorbar.tick_labels for colorbar in self.colorbars)]:
-            labels.update_boundary_ticks(renderer)
-
     def update_cbar_bottom_texts(self):
         """Put each colorbar's multiplier and offset (e.g. `+1e3`) below the bar. They're only known once its ticks are
         planned, so the layout engine calls this after each of its replans."""

@@ -2,7 +2,7 @@
 
 The texts are added to the axes, so they count in its tight bbox. Each sits at its tick's data position and is shifted by a `ScaledTranslation` in inches, so a later resize of the axes can't misplace the tuck or the pad.
 
-A boundary label also gets the axis' only outer tick, a line out from the spine through the labels, so it reads as the axis end's value rather than a minor's."""
+Each end of a labeled axis gets the axis' only outer ticks, as long as a major inward tick: dark gray for a boundary label, so it reads as the axis end's value rather than a minor's, or in the ticks' color for a major marking the end itself."""
 
 from dataclasses import dataclass, field
 from typing import Literal
@@ -21,12 +21,21 @@ from lib.plotting.tick_plan import TICK_LABEL_MIN_GAP, AxisSpec, TickPlan, axis_
 from lib.scale import Scale
 
 Side = Literal["left", "right", "bottom", "top"]
+SpineEnd = Literal[0, 1]
+"""An end of an axis' spine on screen: 0 is its bottom or left one."""
 
 BOUNDARY_COLOR = "0.35"
 """Boundary labels and their outer ticks: dark gray, to set them apart from the majors'."""
 _OFFSET_TEXT_PAD = 2.0
 """Points between the axes (or the labels) and the offset text."""
 _ALIGNMENT: dict[str, tuple[str, str]] = {"bottom": ("center", "top"), "top": ("center", "bottom"), "left": ("right", "center"), "right": ("left", "center")}
+
+
+@dataclass
+class OuterTick:
+    line: Line2D
+    """Drawn from the spine outward."""
+    kind: Literal["boundary", "major"]
 
 
 @dataclass
@@ -44,8 +53,8 @@ class AxisTickLabels:
     """The colorbar whose long axis this is, if any: the ticks go in through it, since it resets its axis' locators on draw."""
     plan: TickPlan | None = None
     texts: list[Text] = field(default_factory=list)
-    boundary_ticks: list[Line2D] = field(default_factory=list)
-    """One per boundary label drawn; `update_boundary_ticks` sets their length once the labels are drawn."""
+    outer_ticks: dict[SpineEnd, "OuterTick"] = field(default_factory=dict)
+    """The outer tick at each end with one: a boundary label's, or an end major's; none while labels are hidden."""
     _spec: AxisSpec | None = None
     _measured: dict[tuple[str, bool], tuple[float, float]] = field(default_factory=dict)
     _probe: Text | None = None
@@ -143,10 +152,10 @@ class AxisTickLabels:
         # which moves the axes' title down onto an x axis it then thinks may be on top.
         self.axis.offsetText.set_visible(False)
 
-        for artist in [*self.texts, *self.boundary_ticks]:
+        for artist in [*self.texts, *(tick.line for tick in self.outer_ticks.values())]:
             artist.remove()
         self.texts = []
-        self.boundary_ticks = []
+        self.outer_ticks = {}
 
         pad = plt.rcParams[f"{self._rc}tick.major.pad"]
         row_height = max((spec.measure(label.text)[1] for label in plan.labels), default=0.0) + TICK_LABEL_MIN_GAP
@@ -170,26 +179,23 @@ class AxisTickLabels:
                 text = Text(*position, content, ha=ha, va=va, color=BOUNDARY_COLOR if boundary else self._color(), fontproperties=self._font(), fontstyle=style, clip_on=False, transform=base + shift)
                 ax.add_artist(text)
                 self.texts.append(text)
-                if label.kind == "boundary":
-                    self._add_boundary_tick(base, position)
+            for value, kind in [*((v, "boundary") for v in plan.boundaries), *((v, "major") for v in plan.end_majors)]:
+                end: SpineEnd = 1 if (axis_position(spec, value) > spec.length / 2) != inverted else 0
+                self.outer_ticks[end] = self._outer_tick(base, (value, edge) if self._horizontal else (edge, value), kind, away)
         self._place_offset_text(pad, row_height)
 
-    def _add_boundary_tick(self, base, position: tuple[float, float]) -> None:
+    def _outer_tick(self, base, position: tuple[float, float], kind: Literal["boundary", "major"], away: float) -> "OuterTick":
         ax = self.axis.axes
-        # Pinned in points from the tick's spot on the spine, like the grid's junction lines, which it matches.
+        rc = f"{self._rc}tick.major"
+        length = away * plt.rcParams[f"{rc}.size"]
+        # Pinned in points from the tick's spot on the spine, so a resize can't stretch it.
         transform = Affine2D().scale(1 / 72) + ax.figure.dpi_scale_trans + ScaledTranslation(*position, base)
-        line = Line2D([0.0, 0.0], [0.0, 0.0], transform=transform, color=plt.rcParams["axes.edgecolor"], linewidth=plt.rcParams["axes.linewidth"], solid_capstyle="butt", clip_on=False, visible=False)
+        data = ([0.0, 0.0], [0.0, length]) if self._horizontal else ([0.0, length], [0.0, 0.0])
+        color = BOUNDARY_COLOR if kind == "boundary" else plt.rcParams[f"{self._rc}tick.color"]
+        line = Line2D(*data, transform=transform, color=color, linewidth=plt.rcParams[f"{rc}.width"], solid_capstyle="butt", dash_capstyle="butt", clip_on=False, zorder=2.1)  # over the junction lines
         line.set_in_layout(False)
         ax.figure.add_artist(line)  # not the axes', whose `lines` other code reads for data
-        self.boundary_ticks.append(line)
-
-    def update_boundary_ticks(self, renderer) -> None:
-        """Stretch the boundary ticks through the drawn labels. Call after they're drawn."""
-        length = self.extent_from_spine(renderer) or 0.0
-        away = -1.0 if self.side in ("bottom", "left") else 1.0
-        for line in self.boundary_ticks:
-            line.set_data([0.0, 0.0], [0.0, away * length]) if self._horizontal else line.set_data([0.0, away * length], [0.0, 0.0])
-            line.set_visible(length > 0.0)
+        return OuterTick(line, kind)
 
     def _place_offset_text(self, pad: float, row_height: float) -> None:
         ax = self.axis.axes
