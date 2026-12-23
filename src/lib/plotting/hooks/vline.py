@@ -10,9 +10,6 @@ class VLine(Hook):
         self.label = label
 
     def post_init_fig(self, message):
-        if not self.label:
-            return
-
         lower_spine = message.axes.spines["bottom"]
 
         message.axes.axvline(
@@ -20,6 +17,9 @@ class VLine(Hook):
             color="lightgray",
             linewidth=lower_spine.get_linewidth(),
         )
+
+        if not self.label:
+            return
 
         message.axes.text(
             self.pos,
