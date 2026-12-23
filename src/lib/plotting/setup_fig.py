@@ -134,7 +134,7 @@ def setup_fig(plot_infos: list[PlotInfo], options: LayoutOptions) -> tuple[Figur
             for ax in panel.axes:
                 color_y_axis_by_its_lines(panel, ax)
         panel.add_inward_ticks()
-    grid.add_junction_lines()
+    grid.add_junctions()
     grid.update_labels()
     grid.update_bounds()
 

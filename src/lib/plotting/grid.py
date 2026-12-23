@@ -1,12 +1,10 @@
-from matplotlib import pyplot as plt
 from matplotlib.axes import Axes
 from matplotlib.backend_bases import RendererBase
 from matplotlib.figure import Figure
-from matplotlib.lines import Line2D
-from matplotlib.transforms import Affine2D, ScaledTranslation
 
 from lib.plotting import plt_util
 from lib.plotting.corner_labels import CornerLabel
+from lib.plotting.junction import Junction, JunctionSide
 from lib.plotting.labeler import SubjectLabeler, UnitLabeler
 from lib.plotting.layout.auto_size import auto_plot_sizes, is_aspect_locked
 from lib.plotting.layout.colorbars import ColorbarAssignment, GridModel, assign_colorbars
@@ -15,7 +13,6 @@ from lib.plotting.layout.options import LayoutOptions
 from lib.plotting.panel import Panel, color_key
 from lib.plotting.plot_info import PlotInfo
 from lib.plotting.style import scaled_font_size
-from lib.plotting.tick_label_artists import AxisTickLabels, SpineEnd, merge_outer_ticks
 
 type AxesIdx = tuple[int, int]
 
@@ -42,8 +39,8 @@ class Grid:
         """Rows `r` whose panels sit flush against those of row `r + 1`, sharing their x axes."""
         self.flush_col_boundaries: set[int] = set()
         """Columns `c` whose panels sit flush against those of column `c + 1`, sharing their y axes."""
-        self._junctions: list[tuple[Line2D, tuple[float, float], tuple[AxisTickLabels, SpineEnd], tuple[AxisTickLabels, SpineEnd]]] = []
-        """Each junction line, its direction, and the two sides' labels with their spines' ends at the junction."""
+        self.junctions: list[Junction] = []
+        """One per junction side where flush panels both have tick labels."""
         self.corner_label_groups: list[list[tuple[Panel, CornerLabel]]] = []
         """The corner labels of the images each colorbar keys, which go in the same corner."""
 
@@ -143,39 +140,16 @@ class Grid:
         else:  # e.g. particles colored by a quantity: no subject to name
             owner.cbar_labelers.append(UnitLabeler(texts.top.set_text, "color", infos, line_break_before_unit=not one_line))
 
-    def add_junction_lines(self):
-        """A separator line at each junction side, where flush panels both have tick labels. Call once the panels have theirs."""
+    def add_junctions(self):
+        """A `Junction` at each junction side. Call once the panels have their tick labels."""
         for panel in self.panels.values():
             if below := panel.shared_x_below:
                 for i, (above_ax, below_ax) in enumerate(zip(panel.axes, below.axes)):  # main axes, and twins if both have one
                     corner, direction = ((0.0, 0.0), (-1.0, 0.0)) if i == 0 else ((1.0, 0.0), (1.0, 0.0))
-                    self._add_junction_line(above_ax, corner, direction, (panel.tick_labels[above_ax.yaxis], 0), (below.tick_labels[below_ax.yaxis], 1))
+                    self.junctions.append(Junction.add(above_ax, corner, direction, (JunctionSide(panel.tick_labels[above_ax.yaxis], 0), JunctionSide(below.tick_labels[below_ax.yaxis], 1))))
             if right := panel.shared_y_right:
-                self._add_junction_line(panel.axes[0], (1.0, 0.0), (0.0, -1.0), (panel.tick_labels[panel.axes[0].xaxis], 1), (right.tick_labels[right.axes[0].xaxis], 0))
-
-    def _add_junction_line(self, ax: Axes, corner: tuple[float, float], direction: tuple[float, float], first: tuple[AxisTickLabels, SpineEnd], second: tuple[AxisTickLabels, SpineEnd]):
-        """`corner` is the junction's, in `ax`'s axes coordinates; the line runs from it along `direction`, in points."""
-        # Pinned in points from the corner, so a resize can't move it off the spine.
-        transform = Affine2D().scale(1 / 72) + self.fig.dpi_scale_trans + ScaledTranslation(*corner, ax.transAxes)
-        line = Line2D([0.0, 0.0], [0.0, 0.0], transform=transform, color=plt.rcParams["axes.edgecolor"], linewidth=plt.rcParams["axes.linewidth"], solid_capstyle="butt", clip_on=False, visible=False)
-        self.fig.add_artist(line)  # not the axes', whose `lines` other code reads for data
-        line.set_in_layout(False)
-        self._junctions.append((line, direction, first, second))
-
-    @property
-    def junction_lines(self) -> list[Line2D]:
-        """The separator lines where flush panels meet, one per junction side."""
-        return [line for line, *_ in self._junctions]
-
-    def update_junction_lines(self, renderer: RendererBase):
-        """Stretch each junction line through the labels on its side. Call after the labels are placed."""
-        for line, (dx, dy), (first, first_end), (second, second_end) in self._junctions:
-            extents = [first.extent_from_spine(renderer), second.extent_from_spine(renderer)]
-            length = max(extents) if all(extent is not None for extent in extents) else 0.0
-            # It picks up where the outer ticks there leave off, so it can't hide their colors.
-            start = max((tick.length for tick in (first.outer_ticks.get(first_end), second.outer_ticks.get(second_end)) if tick is not None), default=0.0)
-            line.set_data([dx * start, dx * length], [dy * start, dy * length])
-            line.set_visible(length > start)
+                ax = panel.axes[0]
+                self.junctions.append(Junction.add(ax, (1.0, 0.0), (0.0, -1.0), (JunctionSide(panel.tick_labels[ax.xaxis], 1), JunctionSide(right.tick_labels[right.axes[0].xaxis], 0))))
 
     def update_ticks(self):
         for panel in self.panels.values():
@@ -188,11 +162,12 @@ class Grid:
             panel.replan_ticks(renderer)
         for panel in self.panels.values():  # after every replan, since shared axes install their sources' plans
             panel.install_ticks()
-        for _, _, (first, first_end), (second, second_end) in self._junctions:
-            merge_outer_ticks(first.outer_ticks.get(first_end), second.outer_ticks.get(second_end))
+        for junction in self.junctions:
+            junction.merge_outer_ticks()
         self.fig.draw_without_rendering()
         renderer = self.fig.canvas.get_renderer()
-        self.update_junction_lines(renderer)
+        for junction in self.junctions:
+            junction.update_line(renderer)
         for panel in self.panels.values():
             panel.update_cbar_bottom_texts()
 

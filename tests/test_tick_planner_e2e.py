@@ -127,22 +127,20 @@ def _line_points(line) -> np.ndarray:
 
 def _outer_tick_pixels(plot, junction) -> float:
     """How far the outer ticks at a junction reach from the spine, which is where its line starts."""
-    _, _, (first, first_end), (second, second_end) = junction
-    ticks = [tick for tick in (first.outer_ticks.get(first_end), second.outer_ticks.get(second_end)) if tick is not None]
-    return max((tick.length for tick in ticks), default=0.0) * plot.fig.dpi / 72
+    return junction.outer_tick_reach * plot.fig.dpi / 72
 
 
 def test_stack_junction_has_separator_and_hides_nothing():
     plot = _plot(STACK)
     renderer = plot.fig.canvas.get_renderer()
-    lines = plot.grid.junction_lines
-    assert len(lines) == 2  # one per junction: images have no twins
+    junctions = plot.grid.junctions
+    assert len(junctions) == 2  # one per junction: images have no twins
     panels = [plot.grid.panels[(1, row)] for row in (1, 2, 3)]
-    for line, upper, lower in zip(lines, panels, panels[1:]):
-        (x0, y0), (x1, y1) = _line_points(line)
-        junction = upper.axes[0].get_window_extent(renderer)
-        assert y0 == pytest.approx(y1) and y0 == pytest.approx(junction.y0, abs=0.5)
-        assert x0 == pytest.approx(junction.x0 - _outer_tick_pixels(plot, plot.grid._junctions[lines.index(line)]), abs=0.5)  # from the outer ticks' tips...
+    for junction, upper, lower in zip(junctions, panels, panels[1:]):
+        (x0, y0), (x1, y1) = _line_points(junction.line)
+        edge = upper.axes[0].get_window_extent(renderer)
+        assert y0 == pytest.approx(y1) and y0 == pytest.approx(edge.y0, abs=0.5)
+        assert x0 == pytest.approx(edge.x0 - _outer_tick_pixels(plot, junction), abs=0.5)  # from the outer ticks' tips...
         for panel in (upper, lower):  # ...out past both axes' labels
             for text in panel.tick_labels[panel.axes[0].yaxis].texts:
                 assert x1 <= text.get_window_extent(renderer).x0 + 0.5
@@ -166,19 +164,19 @@ def test_flush_ends_inset_labels():
 def test_side_by_side_junction_line_is_vertical():
     plot = _plot(SIDE_BY_SIDE)
     renderer = plot.fig.canvas.get_renderer()
-    [line] = plot.grid.junction_lines
-    (x0, y0), (x1, y1) = _line_points(line)
+    [junction] = plot.grid.junctions
+    (x0, y0), (x1, y1) = _line_points(junction.line)
     left, right = plot.grid.panels[(1, 1)], plot.grid.panels[(2, 1)]
     box = left.axes[0].get_window_extent(renderer)
     assert x0 == pytest.approx(x1) and x0 == pytest.approx(box.x1, abs=0.5)
-    assert y0 == pytest.approx(box.y0 - _outer_tick_pixels(plot, plot.grid._junctions[0]), abs=0.5) and y1 < y0  # down from the outer ticks' tips
+    assert y0 == pytest.approx(box.y0 - _outer_tick_pixels(plot, junction), abs=0.5) and y1 < y0  # down from the outer ticks' tips
     for panel in (left, right):
         for text in panel.tick_labels[panel.axes[0].xaxis].texts:
             assert y1 <= text.get_window_extent(renderer).y0 + 0.5
 
 
-def test_no_junction_lines_without_junctions():
-    assert _plot("pfd hx_fc -i t=-1 -v y").grid.junction_lines == []
+def test_no_junctions_without_flush_panels():
+    assert _plot("pfd hx_fc -i t=-1 -v y").grid.junctions == []
 
 
 def test_near_constant_colorbar_plans():
@@ -236,19 +234,19 @@ def test_power_form_boundary_labels_italicized_inside_math():
 def test_conflicting_outer_ticks_at_a_junction_merge_into_a_dashed_one():
     """The upper panel's −0.05 major marks its low end; the lower's 0.013 boundary label its high one."""
     plot = _plot("pfd ex_ec -i t=0 -v y --copy hx_fc -i t=0 -v y loc=1,2")
-    [(line, _, (above, above_end), (below, below_end))] = plot.grid._junctions
-    major, boundary = above.outer_ticks[above_end], below.outer_ticks[below_end]
+    [junction] = plot.grid.junctions
+    major, boundary = (side.outer_tick for side in junction.sides)
     assert (major.kind, boundary.kind) == ("major", "boundary")
     assert not boundary.line.get_visible() and major.line.get_visible()
     assert major.line.get_linestyle() == "--" and same_color(major.line.get_gapcolor(), BOUNDARY_COLOR)
     assert same_color(major.line.get_color(), plt.rcParams["ytick.color"])  # the dashes start at the spine, in the major's color
-    xs, _ = line.get_data()
+    xs, _ = junction.line.get_data()
     assert abs(xs[0]) == pytest.approx(major.length)  # the junction line picks up where the tick leaves off
 
 
 def test_matching_outer_ticks_at_a_junction_stay_solid():
     plot = _plot(STACK)
-    for _, _, (first, first_end), (second, second_end) in plot.grid._junctions:
-        for tick in (first.outer_ticks.get(first_end), second.outer_ticks.get(second_end)):
+    for junction in plot.grid.junctions:
+        for tick in (side.outer_tick for side in junction.sides):
             if tick is not None:
                 assert tick.line.get_linestyle() == "-" and tick.line.get_visible()
